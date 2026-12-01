@@ -12,7 +12,7 @@ export type SceneBackdropId =
   | 'qiantang'
   | 'westlake'
   | 'huanglong'
-  | 'yunqi'
+  | 'hubin'
   | 'lotus-stage'
   | 'feilai'
   | 'yunhe-pong'
@@ -120,37 +120,26 @@ function paintProceduralScene(
     ctx.beginPath();
     ctx.ellipse(w * 0.44, h * 0.5, w * 0.48, h * 0.46, 0, 0, Math.PI * 2);
     ctx.stroke();
-  } else if (id === 'yunqi') {
-    // Hangzhou Yunqi Town Embodied AI Holographic Stress-Test Dome (云栖小镇全息试炼场)
-    sky.addColorStop(0, '#070917');
-    sky.addColorStop(0.5, '#0f132c');
-    sky.addColorStop(1, '#060a18');
+  } else if (id === 'hubin') {
+    // Hangzhou Hubin Pedestrian Street & West Lake Lakeside Promenade (湖滨步行街 · 龙翔桥)
+    sky.addColorStop(0, '#071320');
+    sky.addColorStop(0.5, '#0d2232');
+    sky.addColorStop(1, '#081822');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Concentric cyber-grid hex dome glows
-    const g1 = ctx.createRadialGradient(w * 0.42, h * 0.5, 20, w * 0.42, h * 0.5, w * 0.42);
-    g1.addColorStop(0, 'rgba(139, 92, 246, 0.18)');
-    g1.addColorStop(0.55, 'rgba(45, 212, 191, 0.08)');
-    g1.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g1;
+    // Warm Jiangnan lantern shopfront glow on left & cool West Lake water shimmer on right
+    const leftGlow = ctx.createRadialGradient(w * 0.08, h * 0.48, 20, w * 0.08, h * 0.48, w * 0.34);
+    leftGlow.addColorStop(0, 'rgba(251, 191, 36, 0.16)');
+    leftGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = leftGlow;
     ctx.fillRect(0, 0, w, h);
 
-    // Precision dark hex-grid arena backdrop
-    ctx.strokeStyle = 'rgba(129, 140, 248, 0.09)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < w; x += 56) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-    for (let y = 0; y < h; y += 56) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
+    const lakeGlow = ctx.createRadialGradient(w * 0.84, h * 0.52, 20, w * 0.84, h * 0.52, w * 0.36);
+    lakeGlow.addColorStop(0, 'rgba(45, 212, 191, 0.15)');
+    lakeGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = lakeGlow;
+    ctx.fillRect(0, 0, w, h);
   } else if (id === 'feilai') {
     // Lingyin Feilai Peak / Baoshi Hill Danxia Limestone Cliff (灵隐飞来峰 / 宝石山)
     sky.addColorStop(0, '#071422');

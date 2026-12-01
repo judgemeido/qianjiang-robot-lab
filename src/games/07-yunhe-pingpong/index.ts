@@ -15,6 +15,10 @@ import type {
 } from '../../core/game-interface';
 import { drawAdditiveGlow } from '../../core/materials';
 import { getTargetFrameIntervalMs, reportRenderCostMs } from '../../core/perf-profile';
+import { solveTwoBoneIK } from '../../core/robot-models';
+
+type SpinKind = 'topspin' | 'flat' | 'backspin';
+type PitchPreset = 'press' | 'flat' | 'lift'; // 1 = -20° (vs topspin), 2 = 0° (vs flat), 3 = +24° (vs backspin)
 
 interface PongLevel {
   name: string;
@@ -23,68 +27,68 @@ interface PongLevel {
   codexId: string;
   winPoints: number;
   aiSpeed: number;
-  aiSpinAmp: number;
-  aiErrorChance: number;
+  aiSpinPool: SpinKind[];
+  aiSideSpinAmp: number;
   baseBallSpeed: number;
 }
 
 const LEVELS: PongLevel[] = [
   {
-    name: '拱墅热身赛 · 先夺 5 分',
-    subtitle: '教学 · 3D 接发球与横甩弧圈',
-    objective: '移动鼠标（或 WASD）挥拍回球，击球瞬间横甩拉出侧旋弧圈、按左键/Space 轰出烈焰暴扣，先得 5 分获胜！',
-    codexId: 'yh-stereo-track',
+    name: '拱墅初试 · 自旋倾角与 EKF 对照',
+    subtitle: '教学 · 红上旋压拍(1) / 蓝下旋亮拍(3)',
+    objective: '看清来球旋转环，用 1(压拍-20°)/2(平拍0°)/3(亮拍+24°) 或滚轮调腕角抵消自旋，先夺 5 分获胜！',
+    codexId: 'yh-spin-pitch',
     winPoints: 5,
-    aiSpeed: 1.65,
-    aiSpinAmp: 0.45,
-    aiErrorChance: 0.24,
-    baseBallSpeed: 2.35,
+    aiSpeed: 1.55,
+    aiSpinPool: ['flat', 'topspin', 'backspin'],
+    aiSideSpinAmp: 0.45,
+    baseBallSpeed: 2.25,
   },
   {
-    name: '运河国球公开赛 · 先夺 7 分',
-    subtitle: '标准 · 高速弧圈相持与极限拐弯',
-    objective: '对抗会发侧旋香蕉球的 AI 国球人形机！用反手甩拍拉出大角度弧圈并抓住高球时机暴扣，先夺 7 分！',
-    codexId: 'yh-magnus-spin',
+    name: '运河公开赛 · 双目 EKF 拐弯破解',
+    subtitle: '标准 · 强侧旋弧圈与中路奇异区调动',
+    objective: '盯紧 EKF 青色实线落点环破解强侧旋，故意瞄准对手金色【胸前中路奇异区】逼出高球并按 Space/左键暴扣，先夺 7 分！',
+    codexId: 'yh-ekf-observability',
     winPoints: 7,
-    aiSpeed: 2.15,
-    aiSpinAmp: 0.95,
-    aiErrorChance: 0.14,
-    baseBallSpeed: 2.68,
+    aiSpeed: 1.95,
+    aiSpinPool: ['topspin', 'backspin', 'topspin', 'backspin', 'flat'],
+    aiSideSpinAmp: 0.95,
+    baseBallSpeed: 2.52,
   },
   {
-    name: '亚运玉琮巅峰决赛 · 先夺 9 分',
-    subtitle: '硬核 · 140 km/h 极速相持与暴扣对决',
-    objective: '在拱墅“玉琮”国球中心迎战巅峰冠军级人形 AI！顶住极速抽球并轰出满能烈焰扣杀，先夺 9 分封神！',
-    codexId: 'yh-smash-impulse',
+    name: '亚运玉琮决赛 · 7-DOF 巅峰对抗',
+    subtitle: '硬核 · 全旋变速 + 构型奇异点绝杀',
+    objective: '迎战全旋转变速冠军级人形 AI！纯手动精控拍面倾角、连续压迫对手肘部翻转奇异点，先夺 9 分登顶！',
+    codexId: 'yh-singularity-tactic',
     winPoints: 9,
-    aiSpeed: 2.6,
-    aiSpinAmp: 1.35,
-    aiErrorChance: 0.08,
-    baseBallSpeed: 3.0,
+    aiSpeed: 2.35,
+    aiSpinPool: ['topspin', 'backspin', 'topspin', 'backspin'],
+    aiSideSpinAmp: 1.25,
+    baseBallSpeed: 2.8,
   },
 ];
 
 const SCIENCE_MAP: Record<string, ScienceComparison> = {
-  'yh-stereo-track': {
-    title: '浙大级高速双目视觉 3D 弹道预测',
-    gameAction: '你借助球台上的 3D 阴影与双目落点预测环提前移动球拍抢位，轻松化解高速来球。',
-    realRobotFact: '杭州高校研发的高速乒乓机器人依托 240–500 FPS 双目视觉，在 15 ms 内拟合重力与旋转曲线并锁定击球点。',
-    realData: '视觉追踪 240–500 FPS ｜ 落点预测误差 < 1.8 cm',
-    codexId: 'yh-stereo-track',
+  'yh-spin-pitch': {
+    title: '自旋接触力学与机械手腕“拍面倾角补偿”',
+    gameAction: '你通过 1(压拍-20°)/2(平拍)/3(亮拍+24°) 精准抵消了来球上旋与下旋切向摩擦，避免高飞出界与咬合下网。',
+    realRobotFact: '真实乒乓机器人若用平拍硬接 90 r/s 强上旋球会直接飞界、接强下旋会直坠下网，腕关节必须实时前馈倾角补偿。',
+    realData: '上旋压拍 -20° ｜ 平击 0° ｜ 下旋亮拍 +24° ｜ 转速 80–130 r/s',
+    codexId: 'yh-spin-pitch',
   },
-  'yh-magnus-spin': {
-    title: '高旋转弧圈球马格努斯弯曲与摩擦切击',
-    gameAction: '击球瞬间你高速横向甩动球拍摩擦球体，让乒乓球带着耀眼青金拖尾在 3D 空中急拐晃晕对手！',
-    realRobotFact: '高速切向挥拍赋予乒乓球 80–130 转/秒自旋，马格努斯气压差使球路在不足半秒内产生高达 35 cm 的大弧线偏移。',
-    realData: '弧圈转速 80–130 r/s ｜ 空中侧拐偏移可达 35 cm',
-    codexId: 'yh-magnus-spin',
+  'yh-ekf-observability': {
+    title: 'EKF 扩展卡尔曼滤波破解“旋转不可见性”',
+    gameAction: '你亲眼对比了无视自旋的灰色虚线环（明显跑偏）与 EKF 估计自旋后的青色实线环，理解了高速状态估计的价值。',
+    realRobotFact: '500 Hz 双目视觉先捕捉球体轨迹曲率，由扩展卡尔曼滤波器(EKF)反推不可见的角速度 ω，将落点误差从 30 cm 压到 1.8 cm。',
+    realData: '500 Hz 双目追踪 ｜ EKF 自旋收敛 < 80 ms ｜ 落点精度 < 1.8 cm',
+    codexId: 'yh-ekf-observability',
   },
-  'yh-smash-impulse': {
-    title: '人形高速挥臂扭矩爆发与暴扣制胜',
-    gameAction: '你在击球甜区按下左键/Space 释放满能“玉琮烈焰暴扣”，轰出超高速致命直线制胜分！',
-    realRobotFact: '专业级乒乓人形机器人通过转髋→甩肩→抖腕的多关节动量链式传递，使末端拍速突破 18 m/s。',
-    realData: '末端拍速 > 18 m/s ｜ 暴扣瞬时球速可达 140 km/h',
-    codexId: 'yh-smash-impulse',
+  'yh-singularity-tactic': {
+    title: '7-DOF 机械臂构型奇异点与“追身中路”战术',
+    gameAction: '你把球打向对手胸前中路“正反手构型翻转奇异区”，成功拖慢对手机械臂 130 ms 并抓高球暴扣得分！',
+    realRobotFact: '单主手 7 自由度人形机械臂在胸前正反手切换瞬间必须翻转肘关节构型，触发局部雅可比奇异点减速，是真实机器人对战的核心战术突破口。',
+    realData: '肘部翻转额外耗时 +130 ms ｜ 7-DOF 链式暴扣球速 140 km/h',
+    codexId: 'yh-singularity-tactic',
   },
 };
 
@@ -92,26 +96,26 @@ export const yunhePingpongMeta: GameMeta = {
   id: 'yunhe-pingpong',
   number: '07',
   shortTitle: '运河乒神',
-  title: '运河乒神 · 3D 弧圈国球',
-  enTitle: 'GRAND CANAL CYBER PONG',
+  title: '运河乒神 · AI 自旋与运动学对抗',
+  enTitle: 'GRAND CANAL AI PONG LAB',
   landmark: '杭州拱墅运河 · 亚运玉琮国球馆',
-  robotType: '高速双目视觉人形机器人',
-  genre: '3D 透视高速弧圈乒乓对决',
-  tagline: '踏入杭州亚运“玉琮”国球中心！以 3D 透视视角操控人形机甲横甩拉出马格努斯香蕉弧圈球，蓄能轰出 140 km/h 烈焰暴扣！',
+  robotType: '7-DOF 双目视觉人形乒乓机',
+  genre: '3D 自旋拍面控旋 / EKF 预测 / 奇异点战术',
+  tagline: '驾驭 7-DOF 碳纤维机械臂在亚运玉琮馆与人形 AI 对战！读懂 EKF 自旋矢量实时调腕角防飞界/下网，专攻对手胸前中路奇异区暴扣制胜！',
   accent: '#fb923c',
-  controlsHint: '鼠标移动（或 WASD）控制球拍 ｜ 触球瞬间横向甩动拉出强烈香蕉弧圈！｜ 触球前按左键 / Space 触发【烈焰暴扣 Smash】！',
+  controlsHint: '鼠标控位与瞄准 ｜ 1 压拍(-20°防上旋) · 2 平拍(0°) · 3 亮拍(+24°防下旋) 或滚轮调拍面 ｜ 左键/Space 暴扣 ｜ T 开关 EKF 自动补偿对照',
   briefingSteps: [
     {
-      title: '3D 透视卡位接球',
-      desc: '移动鼠标或 WASD 操控透明碳纤维球拍迎击来球，盯紧桌面实时阴影与青色落点预测环即可精准截击！',
+      title: '看清来球旋转，调腕角防飞界/下网！',
+      desc: '红环=强上旋（不按 1 压拍会直接飞出界！）；蓝环=强下旋（不按 3 亮拍会直接下网！）；青环=平球（按 2 快攻）！也可用鼠标滚轮秒切！',
     },
     {
-      title: '横向甩拍拉出“香蕉弧圈”',
-      desc: '击球瞬间快速向左或向右甩动球拍，会赋予乒乓球强烈侧旋，在空中划出诡异弧线把 AI 对手晃出空档！',
+      title: '对比“灰虚线(无旋) vs 青实线(EKF)”',
+      desc: '注意桌面双预测环：灰色虚线忽略旋转必跑偏，青色实线由 EKF 实时估算自旋锁死落点！按 T 可开关 EKF 自动拍面补偿亲身实验对比！',
     },
     {
-      title: '左键 / Space 轰出玉琮烈焰暴扣',
-      desc: '来球逼近瞬间点击左键或按 Space 主动挥拍暴扣！连续相持蓄满能量更能触发无法阻挡的金色极速杀球！',
+      title: '专攻对手金色【胸前中路奇异区】暴扣！',
+      desc: '把球瞄准对方胸前金色带，迫使其 7-DOF 机械臂翻转肘关节陷入 +130 ms 奇异点卡顿并回出高球，趁机按 Space/左键轰出 140 km/h 绝杀！',
     },
   ],
   levels: LEVELS.map((l, idx) => ({
@@ -120,22 +124,38 @@ export const yunhePingpongMeta: GameMeta = {
     subtitle: l.subtitle,
     objective: l.objective,
   })),
-  codexIds: ['yh-stereo-track', 'yh-magnus-spin', 'yh-smash-impulse'],
+  codexIds: ['yh-spin-pitch', 'yh-ekf-observability', 'yh-singularity-tactic'],
+};
+
+const PITCH_INFO: Record<PitchPreset, { key: string; deg: number; label: string; short: string; color: string; counters: SpinKind }> = {
+  press: { key: '1', deg: -20, label: '1 压拍 -20° (防上旋)', short: '压拍 -20°', color: '#fb7185', counters: 'topspin' },
+  flat: { key: '2', deg: 0, label: '2 平拍 0° (快攻)', short: '平拍 0°', color: '#2dd4bf', counters: 'flat' },
+  lift: { key: '3', deg: 24, label: '3 亮拍 +24° (破下旋)', short: '亮拍 +24°', color: '#38bdf8', counters: 'backspin' },
+};
+
+const SPIN_META: Record<SpinKind, { label: string; color: string; rgb: string; rpm: string; tip: string }> = {
+  topspin: { label: '强上旋 TOPSPIN', color: '#fb7185', rgb: '251,113,133', rpm: '+96 r/s', tip: '按 1 压拍(-20°)防飞界!' },
+  flat: { label: '平击快球 FLAT', color: '#2dd4bf', rgb: '45,212,191', rpm: '12 r/s', tip: '按 2 平拍(0°)快带!' },
+  backspin: { label: '强下旋 BACKSPIN', color: '#38bdf8', rgb: '56,189,248', rpm: '-88 r/s', tip: '按 3 亮拍(+24°)防下网!' },
 };
 
 interface Ball3D {
-  x: number; // -1.0 .. 1.0 (table half-width = 1.0)
-  y: number; // 0 = table top, > 0 = height above table
-  z: number; // 0 = player baseline, 2.6 = opponent baseline, 1.3 = net
+  x: number;
+  y: number;
+  z: number;
   vx: number;
   vy: number;
   vz: number;
-  spinX: number; // sidespin (-3 .. +3)
-  spinY: number; // topspin (>0 dives down faster)
+  spinX: number; // sidespin
+  spinY: number; // +topspin dives down, -backspin floats up
+  spinKind: SpinKind;
   isSmash: boolean;
+  isPopupHigh: boolean;
   bouncedOnNear: boolean;
   bouncedOnFar: boolean;
   lastHitter: 'player' | 'ai';
+  flightAge: number;
+  ekfConfidence: number; // 0..1 grows during flight!
   trail: { x: number; y: number; z: number }[];
 }
 
@@ -155,60 +175,72 @@ export const yunhePingpongGame: GameModule = {
     const TABLE_HALF_W = 1.0;
     const TABLE_LEN = 2.6;
     const NET_Z = 1.3;
-    const GRAVITY = 4.9;
+    const GRAVITY = 4.85;
 
     let playerScore = 0;
     let aiScore = 0;
     let rallyCount = 0;
     let maxRally = 0;
+    let perfectCompensations = 0;
+    let singularityExploits = 0;
     let smashCount = 0;
-    let smashEnergy = 35; // 0..100
+    let smashEnergy = 40;
     let hitStopTimer = 0;
     let shakeMag = 0;
     let pointBanner = '';
+    let pointBannerSub = '';
     let pointBannerColor = '#2dd4bf';
     let pointBannerTimer = 0;
-    let serveDelayTimer = 0.85;
+    let serveDelayTimer = 0.9;
     let serving = true;
 
-    // Player & AI paddles in 3D table coords
+    // Player 7-DOF Robotic Arm & Wrist Pitch Control
     let pX = 0;
     let pY = 0.32;
     let pTargetX = 0;
     let pTargetY = 0.32;
     let pVx = 0;
-    let pSwingTimer = 0; // active smash swing window
+    let pSwingTimer = 0;
     let pSwingCooldown = 0;
+    let wristPreset: PitchPreset = 'flat';
+    let ekfAutoComp = false; // Toggle with T to scientifically compare Manual vs EKF Auto-Compensation!
 
+    // Opponent 7-DOF Humanoid Robot State (with real Crossover Singularity Stall!)
     let aiX = 0;
     let aiY = 0.34;
     let aiSwingTimer = 0;
-    let aiAimOffset = 0;
+    let aiStallTimer = 0; // >0 when hit in chest crossover singularity!
+    let aiAimMissOffset = 0;
 
     let ball: Ball3D = {
       x: 0,
-      y: 0.45,
-      z: 0.2,
+      y: 0.42,
+      z: 0.18,
       vx: 0,
       vy: 0,
       vz: 0,
       spinX: 0,
       spinY: 0,
+      spinKind: 'flat',
       isSmash: false,
+      isPopupHigh: false,
       bouncedOnNear: false,
       bouncedOnFar: false,
       lastHitter: 'player',
+      flightAge: 0,
+      ekfConfidence: 1,
       trail: [],
     };
 
     const keys = { left: false, right: false, up: false, down: false };
+    const presetBtns = new Map<PitchPreset, HTMLButtonElement>();
+    let ekfToggleBtn: HTMLButtonElement | null = null;
 
-    // True 3D perspective projector centered in safe unobstructed stage zone!
     const project3D = (x: number, y: number, z: number, w: number, h: number) => {
       const centerX = Math.round((w - 304) * 0.50);
-      const horizonY = Math.round(h * 0.30);
-      const camY = 1.32;
-      const camZ = -1.68;
+      const horizonY = Math.round(h * 0.28);
+      const camY = 1.34;
+      const camZ = -1.72;
       const fov = Math.min(w - 310, h * 1.15) * 0.62;
       const dz = Math.max(0.22, z - camZ);
       const scale = fov / dz;
@@ -217,10 +249,33 @@ export const yunhePingpongGame: GameModule = {
       return { sx, sy, scale };
     };
 
+    const setWristPreset = (next: PitchPreset, silent = false) => {
+      wristPreset = next;
+      presetBtns.forEach((b, id) => b.classList.toggle('is-active', id === next));
+      if (!silent) host.audio.playHover();
+    };
+
+    const toggleEkfAuto = () => {
+      ekfAutoComp = !ekfAutoComp;
+      host.audio.playSwitch();
+      if (ekfToggleBtn) {
+        ekfToggleBtn.classList.toggle('is-active', ekfAutoComp);
+        ekfToggleBtn.textContent = ekfAutoComp ? 'EKF自动控腕: 开 (T)' : 'EKF自动控腕: 关 (T)';
+      }
+      host.hud.pushToast(
+        ekfAutoComp
+          ? '已开启【EKF 自旋前馈自动控腕】对照实验：AI 将依据估计的自旋 ω 自动倾转手腕防飞界/下网！'
+          : '已切回【手动控腕模式】：亲自用 1/2/3 或滚轮匹配红上旋/蓝下旋，精准抵消获 +35% 暴冲加速！',
+        'info',
+        '控制闭环对照'
+      );
+    };
+
     const resetServe = (server: 'player' | 'ai') => {
       serving = true;
-      serveDelayTimer = 0.85;
+      serveDelayTimer = 0.9;
       rallyCount = 0;
+      aiStallTimer = 0;
       ball = {
         x: server === 'player' ? clamp(pX, -0.55, 0.55) : clamp(aiX, -0.5, 0.5),
         y: 0.42,
@@ -230,10 +285,14 @@ export const yunhePingpongGame: GameModule = {
         vz: 0,
         spinX: 0,
         spinY: 0,
+        spinKind: 'flat',
         isSmash: false,
+        isPopupHigh: false,
         bouncedOnNear: false,
         bouncedOnFar: false,
         lastHitter: server,
+        flightAge: 0,
+        ekfConfidence: 0.25,
         trail: [],
       };
     };
@@ -244,25 +303,41 @@ export const yunhePingpongGame: GameModule = {
       serving = false;
       const fromPlayer = ball.lastHitter === 'player';
       if (fromPlayer) {
-        ball.vz = cfg.baseBallSpeed * 0.92;
-        ball.vy = 1.38;
-        ball.vx = clamp(-ball.x * 0.45 + pVx * 0.32, -0.95, 0.95);
-        ball.spinX = clamp(pVx * 0.7, -1.8, 1.8);
-        ball.spinY = 0.4;
+        const outVz = cfg.baseBallSpeed * 0.94;
+        const targetFarX = clamp(pX * 0.82, -0.82, 0.82);
+        const flightT = (TABLE_LEN * 0.78) / outVz;
+        ball.vz = outVz;
+        ball.vy = 1.42;
+        ball.vx = clamp((targetFarX - ball.x) / flightT, -1.6, 1.6);
+        ball.spinX = clamp(pVx * 0.55, -1.4, 1.4);
+        ball.spinY = wristPreset === 'press' ? 1.15 : wristPreset === 'lift' ? -0.55 : 0.2;
+        ball.spinKind = wristPreset === 'press' ? 'topspin' : wristPreset === 'lift' ? 'backspin' : 'flat';
         ball.bouncedOnNear = true;
         ball.bouncedOnFar = false;
+        ball.flightAge = 0;
         pSwingTimer = 0.2;
         host.audio.playPluck(true);
       } else {
-        ball.vz = -cfg.baseBallSpeed * 0.92;
-        ball.vy = 1.42;
-        ball.vx = (Math.random() - 0.5) * 0.85;
-        ball.spinX = (Math.random() - 0.5) * cfg.aiSpinAmp;
-        ball.spinY = 0.35;
+        const spKind = cfg.aiSpinPool[Math.floor(Math.random() * cfg.aiSpinPool.length)];
+        const outVz = -cfg.baseBallSpeed * 0.92;
+        const targetNearX = (Math.random() - 0.5) * 1.25;
+        const sX = (Math.random() - 0.5) * 2 * cfg.aiSideSpinAmp;
+        const sY = spKind === 'topspin' ? 1.55 : spKind === 'backspin' ? -1.15 : 0.12;
+        const flightT = (TABLE_LEN * 0.78) / Math.abs(outVz);
+        const curveComp = sX * Math.abs(outVz) * 0.4 * flightT * 0.46;
+        ball.vz = outVz;
+        ball.vy = spKind === 'topspin' ? 1.72 : spKind === 'backspin' ? 1.12 : 1.44;
+        ball.vx = clamp((targetNearX - ball.x) / flightT - curveComp, -1.9, 1.9);
+        ball.spinX = sX;
+        ball.spinY = sY;
+        ball.spinKind = spKind;
         ball.bouncedOnFar = true;
         ball.bouncedOnNear = false;
+        ball.flightAge = 0;
+        ball.ekfConfidence = 0.2;
         aiSwingTimer = 0.22;
         host.audio.playPluck(false);
+        host.hud.pushToast(`AI 发来【${SPIN_META[spKind].label}】！${SPIN_META[spKind].tip}`, 'info', '自旋解码');
       }
     };
 
@@ -273,18 +348,43 @@ export const yunhePingpongGame: GameModule = {
         return;
       }
       if (pSwingCooldown > 0) return;
-      pSwingTimer = 0.24;
+      pSwingTimer = 0.25;
       pSwingCooldown = 0.3;
       host.audio.playServo(1.55);
     };
 
     const mountDeck = () => {
       host.hud.clearTactileDeck();
+      presetBtns.clear();
       const deck = host.hud.getTactileDeck();
+
+      (['press', 'flat', 'lift'] as PitchPreset[]).forEach((pid) => {
+        const info = PITCH_INFO[pid];
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `deck-ctrl-btn${pid === wristPreset ? ' is-active' : ''}`;
+        b.style.borderColor = info.color;
+        b.textContent = info.label;
+        b.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          setWristPreset(pid);
+        });
+        deck.appendChild(b);
+        presetBtns.set(pid, b);
+      });
+
+      const ekfBtn = document.createElement('button');
+      ekfBtn.type = 'button';
+      ekfBtn.className = `deck-ctrl-btn${ekfAutoComp ? ' is-active' : ''}`;
+      ekfBtn.textContent = ekfAutoComp ? 'EKF自动控腕: 开 (T)' : 'EKF自动控腕: 关 (T)';
+      ekfBtn.addEventListener('click', () => toggleEkfAuto());
+      ekfToggleBtn = ekfBtn;
+      deck.appendChild(ekfBtn);
+
       const smashBtn = document.createElement('button');
       smashBtn.type = 'button';
       smashBtn.className = 'deck-ctrl-btn is-gold';
-      smashBtn.textContent = '玉琮烈焰暴扣 / 发球 (Space)';
+      smashBtn.textContent = '链式暴扣 / 发球 (Space)';
       smashBtn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         triggerPlayerSmashSwing();
@@ -302,11 +402,14 @@ export const yunhePingpongGame: GameModule = {
       aiScore = 0;
       rallyCount = 0;
       maxRally = 0;
+      perfectCompensations = 0;
+      singularityExploits = 0;
       smashCount = 0;
-      smashEnergy = 35;
+      smashEnergy = 40;
       hitStopTimer = 0;
       shakeMag = 0;
       pointBanner = '';
+      pointBannerSub = '';
       pointBannerTimer = 0;
       pX = 0;
       pY = 0.32;
@@ -314,33 +417,37 @@ export const yunhePingpongGame: GameModule = {
       pTargetY = 0.32;
       aiX = 0;
       aiY = 0.34;
+      wristPreset = 'flat';
+      ekfAutoComp = false;
       resetServe('player');
 
       host.hud.setMetrics([
         { id: 'score', label: `国球比分 (先${cfg.winPoints}胜)`, value: '我 0 : 0 AI', ratio: 0.5, status: 'info' },
-        { id: 'rally', label: '当前相持 / 最高', value: '0 板 · 0 最高', ratio: 0, status: 'info' },
-        { id: 'speed', label: '瞬时球速 / 侧旋', value: '0 km/h', ratio: 0, status: 'info' },
-        { id: 'smash', label: '玉琮暴扣蓄能', value: '35%', ratio: 0.35, status: 'nominal' },
+        { id: 'spin', label: '来球 3D 自旋估计', value: '等待发球', status: 'info' },
+        { id: 'wrist', label: '7-DOF 腕部拍面角', value: '平拍 0° (手动)', status: 'nominal' },
+        { id: 'smash', label: 'EKF置信 / 暴扣能', value: '40%', ratio: 0.4, status: 'info' },
       ]);
       mountDeck();
-      host.hud.pushToast(`${cfg.name} 开赛！横向甩拍拉出弧圈球，触球按左键/Space 轰出烈焰暴扣！`, 'info', '玉琮开拍');
+      host.hud.pushToast(`已进入 ${cfg.name}：看红/蓝旋转环用 1/2/3 调拍面防飞界/下网，瞄准对手金色中路奇异区！`, 'info', '玉琮开拍');
     };
 
-    const awardPoint = (winner: 'player' | 'ai', reason: string) => {
+    const awardPoint = (winner: 'player' | 'ai', title: string, diagnosis: string) => {
       const cfg = LEVELS[levelIdx];
       if (winner === 'player') {
         playerScore++;
-        pointBanner = `得分! ${reason}`;
+        pointBanner = `得分! ${title}`;
+        pointBannerSub = diagnosis;
         pointBannerColor = '#34d399';
         host.audio.playSuccess();
       } else {
         aiScore++;
-        pointBanner = `失分 · ${reason}`;
+        pointBanner = `失分 · ${title}`;
+        pointBannerSub = diagnosis;
         pointBannerColor = '#fb7185';
         host.audio.playWarning();
       }
-      pointBannerTimer = 1.15;
-      host.hud.pushToast(pointBanner, winner === 'player' ? 'nominal' : 'caution', '回合结算');
+      pointBannerTimer = 1.45;
+      host.hud.pushToast(`${title}：${diagnosis}`, winner === 'player' ? 'nominal' : 'critical', '接触力学诊断');
 
       if (playerScore >= cfg.winPoints || aiScore >= cfg.winPoints) {
         finished = true;
@@ -348,13 +455,18 @@ export const yunhePingpongGame: GameModule = {
         const margin = playerScore - aiScore;
         const score = Math.max(
           150,
-          (won ? 700 : 200) + playerScore * 110 + maxRally * 35 + smashCount * 75 + margin * 60
+          (won ? 700 : 200) +
+            playerScore * 105 +
+            perfectCompensations * 45 +
+            singularityExploits * 70 +
+            smashCount * 65 +
+            margin * 50
         );
         let stars: 0 | 1 | 2 | 3 = 0;
         if (won) {
           stars = 1;
-          if (margin >= 2 || smashCount >= 2) stars = 2;
-          if (margin >= 3 && (smashCount >= 3 || maxRally >= 6)) stars = 3;
+          if (perfectCompensations >= 2 || margin >= 2) stars = 2;
+          if (perfectCompensations >= 4 && (singularityExploits >= 1 || margin >= 3)) stars = 3;
         }
         host.completeLevel({
           levelIndex: levelIdx,
@@ -362,44 +474,51 @@ export const yunhePingpongGame: GameModule = {
           stars,
           score,
           summary: won
-            ? `在杭州拱墅“玉琮”国球中心以 ${playerScore}:${aiScore} 击败人形 AI！最长相持 ${maxRally} 板，烈焰暴扣 ${smashCount} 次！`
-            : `以 ${playerScore}:${aiScore} 惜败 AI 冠军机！善用横向甩拍弧圈与左键暴扣调动对手再战！`,
+            ? `以 ${playerScore}:${aiScore} 赢下拱墅玉琮馆 AI 人形乒乓对抗！精准拍面消旋 ${perfectCompensations} 次、击穿中路奇异区 ${singularityExploits} 次！`
+            : `以 ${playerScore}:${aiScore} 惜败！记住红上旋按 1 压拍、蓝下旋按 3 亮拍，可按 T 开启 EKF 自动控腕体会原理！`,
           metrics: [
             { label: '终场比分', value: `我方 ${playerScore} : ${aiScore} AI` },
+            { label: '精准拍面抵消自旋', value: `${perfectCompensations} 次` },
+            { label: '攻破中路奇异区 / 暴扣', value: `${singularityExploits} 次 · ${smashCount} 暴扣` },
             { label: '最长多拍相持', value: `${maxRally} 板` },
-            { label: '烈焰暴扣次数', value: `${smashCount} 次` },
-            { label: '胜负赛制', value: `先夺 ${cfg.winPoints} 分` },
           ],
-          scienceCard: SCIENCE_MAP[cfg.codexId] ?? SCIENCE_MAP['yh-stereo-track'],
+          scienceCard: SCIENCE_MAP[cfg.codexId] ?? SCIENCE_MAP['yh-spin-pitch'],
         });
         return;
       }
-
       resetServe(winner === 'player' ? 'ai' : 'player');
     };
 
-    const predictLandingOnNear = (): { x: number; z: number } | null => {
-      if (ball.vz >= -0.1 || serving) return null;
-      // Fast forward Euler integration for stereo-vision target ring!
-      let sx = ball.x;
-      let sy = ball.y;
-      let sz = ball.z;
-      let svx = ball.vx;
-      let svy = ball.vy;
-      let svz = ball.vz;
-      for (let i = 0; i < 45; i++) {
-        const step = 0.025;
-        svx += ball.spinX * Math.abs(svz) * 0.42 * step;
-        svy -= (GRAVITY + ball.spinY * 1.4) * step;
-        sx += svx * step;
-        sy += svy * step;
-        sz += svz * step;
-        if (sy <= 0.02 && sz <= NET_Z && sz >= -0.1) {
-          return { x: sx, z: sz };
+    // Predict landing point on near table: BOTH Naive Gravity-Only AND Full EKF Spin-Augmented!
+    const predictDualLanding = (): {
+      naive: { x: number; z: number } | null;
+      ekf: { x: number; z: number } | null;
+    } => {
+      if (ball.vz >= -0.1 || serving) return { naive: null, ekf: null };
+      const sim = (useSpin: boolean) => {
+        let sx = ball.x;
+        let sy = ball.y;
+        let sz = ball.z;
+        let svx = ball.vx;
+        let svy = ball.vy;
+        let svz = ball.vz;
+        for (let i = 0; i < 48; i++) {
+          const step = 0.024;
+          if (useSpin) {
+            svx += ball.spinX * Math.abs(svz) * 0.4 * step;
+            svy -= (GRAVITY + ball.spinY * 1.45) * step;
+          } else {
+            svy -= GRAVITY * step;
+          }
+          sx += svx * step;
+          sy += svy * step;
+          sz += svz * step;
+          if (sy <= 0.02 && sz <= NET_Z && sz >= -0.15) return { x: sx, z: sz };
+          if (sz < -0.3) break;
         }
-        if (sz < -0.25) break;
-      }
-      return null;
+        return null;
+      };
+      return { naive: sim(false), ekf: sim(true) };
     };
 
     const update = (dt: number) => {
@@ -410,6 +529,7 @@ export const yunhePingpongGame: GameModule = {
       pSwingTimer = Math.max(0, pSwingTimer - dt);
       pSwingCooldown = Math.max(0, pSwingCooldown - dt);
       aiSwingTimer = Math.max(0, aiSwingTimer - dt);
+      aiStallTimer = Math.max(0, aiStallTimer - dt);
       particles.update(dt);
 
       if (hitStopTimer > 0) {
@@ -417,13 +537,12 @@ export const yunhePingpongGame: GameModule = {
         return;
       }
 
-      // Keyboard nudging in addition to silky mouse paddle control
       if (keys.left) pTargetX -= 2.3 * dt;
       if (keys.right) pTargetX += 2.3 * dt;
       if (keys.up) pTargetY += 1.4 * dt;
       if (keys.down) pTargetY -= 1.4 * dt;
-      pTargetX = clamp(pTargetX, -1.22, 1.22);
-      pTargetY = clamp(pTargetY, 0.14, 0.75);
+      pTargetX = clamp(pTargetX, -1.18, 1.18);
+      pTargetY = clamp(pTargetY, 0.14, 0.72);
 
       const prevPX = pX;
       pX = lerp(pX, pTargetX, clamp(dt * 20, 0, 1));
@@ -433,17 +552,26 @@ export const yunhePingpongGame: GameModule = {
       if (serving) {
         serveDelayTimer -= dt;
         if (ball.lastHitter === 'player') {
-          ball.x = clamp(pX, -0.7, 0.7);
-          ball.y = 0.36 + Math.sin(simTime * 7) * 0.05;
+          ball.x = clamp(pX, -0.68, 0.68);
+          ball.y = 0.38 + Math.sin(simTime * 7) * 0.04;
         }
-        if (serveDelayTimer <= 0) {
-          launchServe();
-        }
+        if (serveDelayTimer <= 0) launchServe();
         return;
       }
 
-      // Ball 3D Aerodynamics with Magnus Curve (Sidespin & Topspin!)
-      ball.vx += ball.spinX * Math.abs(ball.vz) * 0.42 * dt;
+      // EKF Spin Confidence converges over the first ~180 ms of flight!
+      ball.flightAge += dt;
+      ball.ekfConfidence = clamp(0.25 + ball.flightAge * 4.5, 0.25, 1.0);
+
+      // If EKF Auto-Compensation toggle (T) is ON, automatically match wrist pitch once EKF converges!
+      if (ekfAutoComp && ball.vz < 0 && ball.ekfConfidence > 0.65) {
+        const ideal: PitchPreset =
+          ball.spinKind === 'topspin' ? 'press' : ball.spinKind === 'backspin' ? 'lift' : 'flat';
+        if (wristPreset !== ideal) setWristPreset(ideal, true);
+      }
+
+      // True 3D Aerodynamics (Gravity + Magnus Sidespin + Topspin/Backspin vertical Magnus!)
+      ball.vx += ball.spinX * Math.abs(ball.vz) * 0.4 * dt;
       ball.vy -= (GRAVITY + ball.spinY * 1.45) * dt;
       const prevZ = ball.z;
       const prevY = ball.y;
@@ -452,26 +580,48 @@ export const yunhePingpongGame: GameModule = {
       ball.z += ball.vz * dt;
 
       ball.trail.push({ x: ball.x, y: ball.y, z: ball.z });
-      if (ball.trail.length > (ball.isSmash ? 18 : 11)) ball.trail.shift();
+      if (ball.trail.length > (ball.isSmash ? 18 : 12)) ball.trail.shift();
 
-      // Table Surface Bounce
+      // Net Collision Check (happens visibly when Backspin is NOT lifted!)
+      if (
+        ((prevZ < NET_Z && ball.z >= NET_Z) || (prevZ > NET_Z && ball.z <= NET_Z)) &&
+        ball.y < 0.145 &&
+        Math.abs(ball.x) <= TABLE_HALF_W + 0.08
+      ) {
+        const { width: w, height: h } = canvasHandle.getSize();
+        const pr = project3D(ball.x, ball.y, NET_Z, w, h);
+        particles.burst(pr.sx, pr.sy, 10, '#38bdf8', 110, 3.5, 0.4, 150);
+        if (ball.lastHitter === 'player') {
+          awardPoint(
+            'ai',
+            '回球直接下网!',
+            '下旋球(蓝环)切向摩擦向下咬合！下次必须按 3 亮拍(+24°)提拉过网！'
+          );
+        } else {
+          awardPoint('player', 'AI 回球下网!', '你的下旋削球骗过对方手腕倾角，迫使对手直接下网！');
+        }
+        return;
+      }
+
+      // Table Bounce Check
       if (prevY >= 0 && ball.y <= 0.025 && ball.vy < 0) {
         const onTable =
           Math.abs(ball.x) <= TABLE_HALF_W + 0.05 && ball.z >= -0.02 && ball.z <= TABLE_LEN + 0.02;
         if (onTable) {
           ball.y = 0.03;
-          ball.vy = Math.max(1.22, Math.abs(ball.vy) * 0.86);
-          // Topspin forward kick + sidespin table bite!
-          ball.vx += ball.spinX * 0.24;
+          // Topspin kicks faster forward; backspin pops shorter & slower!
+          const bounceVy = ball.isPopupHigh ? 1.95 : Math.max(1.22, Math.abs(ball.vy) * 0.85);
+          ball.vy = bounceVy;
+          ball.vx += ball.spinX * 0.22;
           if (ball.z < NET_Z) {
             if (ball.bouncedOnNear) {
-              awardPoint('ai', '本方二次弹跳未接回');
+              awardPoint('ai', '本方二次弹跳', '未及时移动 7-DOF 机械臂抵达 EKF 青色预测落点！');
               return;
             }
             ball.bouncedOnNear = true;
           } else {
             if (ball.bouncedOnFar) {
-              awardPoint('player', 'AI 未及时回球!');
+              awardPoint('player', 'AI 扑救不及得分!', '你精准调动击穿了对手机械臂的覆盖范围！');
               return;
             }
             ball.bouncedOnFar = true;
@@ -479,145 +629,247 @@ export const yunhePingpongGame: GameModule = {
           host.audio.playFootstep(0.35);
           const { width: w, height: h } = canvasHandle.getSize();
           const pr = project3D(ball.x, 0, ball.z, w, h);
-          particles.spawn({ x: pr.sx, y: pr.sy, vx: 0, vy: 0, life: 0.24, size: 14, color: '#38bdf8', kind: 'ring' });
+          particles.spawn({ x: pr.sx, y: pr.sy, vx: 0, vy: 0, life: 0.22, size: 14, color: '#38bdf8', kind: 'ring' });
         } else {
-          // Out of bounds!
           if (ball.lastHitter === 'player') {
-            awardPoint(ball.bouncedOnFar ? 'player' : 'ai', ball.bouncedOnFar ? '大角度弧圈界外制胜!' : '回球出界');
+            if (ball.bouncedOnFar) {
+              awardPoint('player', '极速斜线得分!', '球擦远台后高速弹飞，对手无法触及！');
+            } else {
+              awardPoint(
+                'ai',
+                '回球高飞出界!',
+                '上旋球(红环)摩擦向上借力！下次务必按 1 压拍(-20°)压住出球弧线！'
+              );
+            }
           } else {
-            awardPoint(ball.bouncedOnNear ? 'ai' : 'player', ball.bouncedOnNear ? '对手角度刁钻得分' : 'AI 回球出界!');
+            awardPoint(ball.bouncedOnNear ? 'ai' : 'player', ball.bouncedOnNear ? '对手死角制胜' : 'AI 回球出界!', '对手未能抵消你的强旋回球！');
           }
           return;
         }
       }
 
-      // Player Paddle Intercept Zone (z crossing 0.14 .. -0.18 while coming toward player)
-      if (ball.vz < 0 && prevZ >= -0.16 && ball.z <= 0.16 && ball.z >= -0.22) {
+      // Player 7-DOF Arm Intercept Zone!
+      if (ball.vz < 0 && prevZ >= -0.18 && ball.z <= 0.18 && ball.z >= -0.24) {
         const hitDistX = Math.abs(ball.x - pX);
         const hitDistY = Math.abs(ball.y - pY);
-        const reachX = pSwingTimer > 0 ? 0.34 : 0.27;
-        const reachY = 0.42;
+        const reachX = pSwingTimer > 0 ? 0.35 : 0.29;
+        const reachY = 0.45;
 
         if (hitDistX <= reachX && hitDistY <= reachY) {
-          // PLAYER HIT!
-          const isPowerSmash = pSwingTimer > 0 && (smashEnergy >= 45 || ball.y > 0.26);
-          const fullFlame = isPowerSmash && smashEnergy >= 80;
+          // ---- REAL SPIN CONTACT PHYSICS EVALUATION! ----
+          const incomingSpin = ball.spinKind;
+          const idealPreset: PitchPreset =
+            incomingSpin === 'topspin' ? 'press' : incomingSpin === 'backspin' ? 'lift' : 'flat';
+          const spinMatched = wristPreset === idealPreset;
+
+          // Popup high opportunity ball can ALWAYS be smashed!
+          const isPopupSmash = ball.isPopupHigh && pSwingTimer > 0;
+          const isPowerSmash = pSwingTimer > 0 && (isPopupSmash || smashEnergy >= 75);
+          const { width: w, height: h } = canvasHandle.getSize();
+          const pr = project3D(ball.x, ball.y, ball.z, w, h);
+
+          // Check realistic spin contact mismatch consequences!
+          if (!isPopupSmash && incomingSpin === 'topspin' && wristPreset === 'lift') {
+            // Severe mismatch: Lifting a heavy topspin launches it WAY OVER the far baseline!
+            ball.vz = cfg.baseBallSpeed * 1.15;
+            ball.vy = 2.65;
+            ball.vx = clamp(pX * 0.4, -0.7, 0.7);
+            ball.spinY = 0.2;
+            ball.lastHitter = 'player';
+            ball.bouncedOnFar = false;
+            host.audio.playWarning();
+            particles.popText(pr.sx, pr.sy - 28, '上旋亮拍 → 冲天飞界!', '#fb7185', 15);
+            return;
+          }
+          if (!isPopupSmash && incomingSpin === 'backspin' && wristPreset === 'press') {
+            // Severe mismatch: Pressing a heavy backspin drives it STRAIGHT INTO THE NET!
+            ball.vz = cfg.baseBallSpeed * 0.95;
+            ball.vy = 0.28;
+            ball.vx = 0;
+            ball.spinY = 0.8;
+            ball.lastHitter = 'player';
+            ball.bouncedOnFar = false;
+            host.audio.playWarning();
+            particles.popText(pr.sx, pr.sy - 28, '下旋压拍 → 咬合下网!', '#38bdf8', 15);
+            return;
+          }
+
+          // Mild mismatch (Flat paddle vs Heavy Topspin or Heavy Backspin)
+          const mildTopspinOver = !isPopupSmash && incomingSpin === 'topspin' && wristPreset === 'flat';
+          const mildBackspinNet = !isPopupSmash && incomingSpin === 'backspin' && wristPreset === 'flat';
+
           rallyCount++;
           maxRally = Math.max(maxRally, rallyCount);
-          smashEnergy = fullFlame ? 10 : clamp(smashEnergy + (isPowerSmash ? 14 : 24), 0, 100);
+          if (spinMatched && !ekfAutoComp) {
+            perfectCompensations++;
+            smashEnergy = clamp(smashEnergy + 28, 0, 100);
+          } else {
+            smashEnergy = clamp(smashEnergy + 14, 0, 100);
+          }
 
-          const spdBoost = 1 + Math.min(0.45, rallyCount * 0.05) + (fullFlame ? 0.42 : isPowerSmash ? 0.22 : 0);
-          const outVz = cfg.baseBallSpeed * spdBoost;
-
-          // Aim based on paddle hit offset + lateral flick velocity!
-          const offsetAim = (ball.x - pX) * 2.2;
-          const flickSpin = clamp(pVx * 0.55, -2.4, 2.4);
-          // Compute vx so ball reliably lands inside opponent's table unless extremely wild
-          const targetFarX = clamp(ball.x * 0.4 + offsetAim * 0.65 + pVx * 0.18, -0.92, 0.92);
+          // Aim toward far table placement steered by player's horizontal position + lateral flick!
+          const manualBonus = spinMatched && !ekfAutoComp ? 1.14 : 1.0;
+          const spdMul =
+            (1 + Math.min(0.36, rallyCount * 0.045) + (isPowerSmash ? 0.36 : 0)) * manualBonus;
+          const outVz = cfg.baseBallSpeed * spdMul;
+          const targetFarX = clamp(pX * 0.92 + pVx * 0.16, -0.92, 0.92);
+          const flickSpinX = clamp(pVx * 0.48, -2.0, 2.0);
           const flightT = (TABLE_LEN * 0.78) / outVz;
-          const curveComp = flickSpin * outVz * 0.42 * flightT * 0.45;
-          ball.vx = clamp((targetFarX - ball.x) / flightT - curveComp, -2.6, 2.6);
+          const curveComp = flickSpinX * outVz * 0.4 * flightT * 0.45;
+
+          ball.vx = clamp((targetFarX - ball.x) / flightT - curveComp, -2.4, 2.4);
           ball.vz = outVz;
-          ball.vy = fullFlame ? 0.92 : isPowerSmash ? 1.15 : 1.48;
-          ball.spinX = flickSpin;
-          ball.spinY = isPowerSmash ? 1.1 : 0.55;
+          if (mildTopspinOver) {
+            // Rockets slightly too long (flies past far end!)
+            ball.vy = 2.48;
+            particles.popText(pr.sx, pr.sy - 28, '未压拍! 上旋偏高出界!', '#fbbf24', 14);
+          } else if (mildBackspinNet) {
+            // Drops sharply into the net!
+            ball.vy = 0.42;
+            particles.popText(pr.sx, pr.sy - 28, '未亮拍! 下旋压低触网!', '#fbbf24', 14);
+          } else {
+            ball.vy = isPowerSmash ? 0.96 : 1.44;
+          }
+
+          ball.spinX = flickSpinX;
+          ball.spinY = wristPreset === 'press' ? 1.4 : wristPreset === 'lift' ? -1.05 : 0.25;
+          ball.spinKind = wristPreset === 'press' ? 'topspin' : wristPreset === 'lift' ? 'backspin' : 'flat';
           ball.isSmash = isPowerSmash;
+          ball.isPopupHigh = false;
           ball.lastHitter = 'player';
           ball.bouncedOnNear = true;
           ball.bouncedOnFar = false;
+          ball.flightAge = 0;
 
-          // Roll slight error margin for AI opponent when player pulls off a nasty curve or flame smash!
-          const trickFactor = Math.abs(flickSpin) * 0.12 + (fullFlame ? 0.36 : isPowerSmash ? 0.18 : 0);
-          aiAimOffset =
-            Math.random() < cfg.aiErrorChance + trickFactor
-              ? (Math.random() < 0.5 ? -1 : 1) * (0.28 + Math.random() * 0.22)
-              : 0;
+          // Check if player aimed directly into Opponent Humanoid's Chest CROSSOVER SINGULARITY!
+          const hitsCrossover = Math.abs(targetFarX - aiX) < 0.22 && outVz > cfg.baseBallSpeed * 0.98;
+          if (hitsCrossover && !mildTopspinOver && !mildBackspinNet) {
+            aiStallTimer = 0.45;
+            singularityExploits++;
+            aiAimMissOffset = isPowerSmash ? 0.42 : 0; // On smash, AI misses outright; on regular shot, AI stalls & pops high ball!
+            host.hud.pushToast(
+              '命中对手【胸前中路构型奇异区】！其 7-DOF 肘部翻转卡顿 +130 ms，准备抓高球暴扣！',
+              'nominal',
+              '奇异区破防'
+            );
+          } else {
+            // Far corner exploitation if ball travels faster than AI can traverse
+            aiAimMissOffset = isPowerSmash && Math.abs(targetFarX - aiX) > 0.85 ? 0.36 : 0;
+          }
 
-          const { width: w, height: h } = canvasHandle.getSize();
-          const pr = project3D(ball.x, ball.y, ball.z, w, h);
           if (isPowerSmash) {
             smashCount++;
-            hitStopTimer = fullFlame ? 0.075 : 0.045;
-            shakeMag = fullFlame ? 10 : 6;
+            smashEnergy = 12;
+            hitStopTimer = 0.065;
+            shakeMag = 9;
             host.audio.playParry(true);
-            particles.burst(pr.sx, pr.sy, fullFlame ? 20 : 12, fullFlame ? '#fde047' : '#fb923c', 220, 4.5, 0.48, 80);
-            particles.popText(pr.sx, pr.sy - 32, fullFlame ? '玉琮烈焰暴扣!!' : '极速抽杀!', '#fde047', fullFlame ? 18 : 15);
-            if (fullFlame) {
-              host.hud.pushToast('满能【玉琮烈焰暴扣】触发！时速飙升破 135 km/h 压迫 AI 死角！', 'nominal', '满能绝杀');
-            }
-          } else {
+            particles.burst(pr.sx, pr.sy, 18, '#fde047', 220, 4.5, 0.48, 80);
+            particles.popText(pr.sx, pr.sy - 34, '140km/h 链式暴扣!!', '#fde047', 17);
+          } else if (spinMatched) {
             host.audio.playPluck(true);
-            particles.burst(pr.sx, pr.sy, 7, Math.abs(flickSpin) > 0.9 ? '#2dd4bf' : '#38bdf8', 130, 3, 0.35, 60);
-            if (Math.abs(flickSpin) > 1.05) {
-              particles.popText(pr.sx, pr.sy - 26, '香蕉弧圈!', '#2dd4bf', 14);
-            }
+            particles.burst(pr.sx, pr.sy, 10, '#34d399', 140, 3.5, 0.36, 60);
+            particles.popText(
+              pr.sx,
+              pr.sy - 28,
+              ekfAutoComp ? 'EKF自动消旋 ✓' : '✓ 精准拍面消旋! +加速',
+              '#34d399',
+              14
+            );
+          } else {
+            host.audio.playPluck(false);
           }
         }
       }
 
-      // AI Humanoid Tracking & Return at Far Baseline (z ≈ 2.55)
-      const desiredAiX = clamp(ball.x + aiAimOffset, -1.05, 1.05);
-      aiX = lerp(aiX, desiredAiX, clamp(dt * cfg.aiSpeed * 2.1, 0, 1));
+      // Opponent 7-DOF Humanoid AI Tracking (slowed down during Crossover Singularity Stall!)
+      const stallMul = aiStallTimer > 0 ? 0.35 : 1.0;
+      const desiredAiX = clamp(ball.x + aiAimMissOffset, -1.04, 1.04);
+      aiX = lerp(aiX, desiredAiX, clamp(dt * cfg.aiSpeed * 2.1 * stallMul, 0, 1));
       aiY = lerp(aiY, clamp(ball.y, 0.2, 0.65), clamp(dt * 6, 0, 1));
 
       if (ball.vz > 0 && ball.z >= TABLE_LEN - 0.14 && ball.z <= TABLE_LEN + 0.22) {
-        if (Math.abs(ball.x - aiX) <= 0.26) {
-          // AI RETURNS!
+        if (Math.abs(ball.x - aiX) <= 0.25) {
           rallyCount++;
           maxRally = Math.max(maxRally, rallyCount);
           aiSwingTimer = 0.22;
-          const outVz = -(cfg.baseBallSpeed * (1 + Math.min(0.4, rallyCount * 0.045)));
-          const targetNearX = (Math.random() - 0.5) * 1.45;
-          const aiSpin = (Math.random() - 0.5) * 2 * cfg.aiSpinAmp;
-          const flightT = (TABLE_LEN * 0.8) / Math.abs(outVz);
-          const curveComp = aiSpin * Math.abs(outVz) * 0.42 * flightT * 0.45;
-          ball.vx = clamp((targetNearX - ball.x) / flightT - curveComp, -2.2, 2.2);
+
+          // If opponent was stalled in Crossover Singularity -> it pops up a juicy HIGH OPPORTUNITY BALL!
+          const poppedHigh = aiStallTimer > 0;
+          const spKind: SpinKind = poppedHigh
+            ? 'flat'
+            : cfg.aiSpinPool[Math.floor(Math.random() * cfg.aiSpinPool.length)];
+          const outVz = poppedHigh
+            ? -cfg.baseBallSpeed * 0.72
+            : -(cfg.baseBallSpeed * (1 + Math.min(0.32, rallyCount * 0.04)));
+
+          const targetNearX = poppedHigh ? (Math.random() - 0.5) * 0.8 : (Math.random() - 0.5) * 1.48;
+          const aiSide = poppedHigh ? 0 : (Math.random() - 0.5) * 2 * cfg.aiSideSpinAmp;
+          const aiVertSpin = spKind === 'topspin' ? 1.55 : spKind === 'backspin' ? -1.15 : 0.12;
+          const flightT = (TABLE_LEN * 0.78) / Math.abs(outVz);
+          const curveComp = aiSide * Math.abs(outVz) * 0.4 * flightT * 0.45;
+
+          ball.vx = clamp((targetNearX - ball.x) / flightT - curveComp, -2.1, 2.1);
           ball.vz = outVz;
-          ball.vy = 1.46;
-          ball.spinX = aiSpin;
-          ball.spinY = 0.45;
+          ball.vy = poppedHigh ? 2.15 : spKind === 'topspin' ? 1.72 : spKind === 'backspin' ? 1.1 : 1.44;
+          ball.spinX = aiSide;
+          ball.spinY = aiVertSpin;
+          ball.spinKind = spKind;
           ball.isSmash = false;
+          ball.isPopupHigh = poppedHigh;
           ball.lastHitter = 'ai';
           ball.bouncedOnFar = true;
           ball.bouncedOnNear = false;
+          ball.flightAge = 0;
+          ball.ekfConfidence = 0.22;
           host.audio.playPluck(false);
+
           const { width: w, height: h } = canvasHandle.getSize();
           const pr = project3D(ball.x, ball.y, ball.z, w, h);
-          particles.burst(pr.sx, pr.sy, 7, '#fb7185', 110, 3, 0.32, 60);
+          if (poppedHigh) {
+            particles.popText(pr.sx, pr.sy - 28, '奇异点冒高球! 快暴扣!', '#fde047', 15);
+            host.hud.pushToast('对手肘部翻转不及回出冒高机会球！立刻按 Space/左键轰出链式暴扣！', 'nominal', '绝杀机会');
+          } else {
+            host.hud.pushToast(`AI 回出【${SPIN_META[spKind].label}】！${SPIN_META[spKind].tip}`, 'info', '自旋解码');
+          }
         }
       }
 
-      // Past baselines -> score point!
+      // Past baselines -> score point
       if (ball.z < -0.34) {
-        awardPoint('ai', '未能截击来球');
+        awardPoint('ai', '未能截击来球', '提前跟随 EKF 青色预测落点移动 7-DOF 机械臂！');
         return;
       } else if (ball.z > TABLE_LEN + 0.34) {
-        awardPoint(ball.bouncedOnFar ? 'player' : 'ai', ball.bouncedOnFar ? 'AI 扑救不及！制胜分!' : '球飞过远端出界');
+        if (ball.bouncedOnFar) {
+          awardPoint('player', '极速穿透得分!', '成功利用大角调动或奇异点暴扣打穿对手防线！');
+        } else {
+          awardPoint('ai', '回球飞出远台!', '面对红色强上旋球必须按 1 压拍(-20°)压低弧线！');
+        }
         return;
       }
 
-      // Update HUD Telemetry
-      const kmh = Math.round(Math.hypot(ball.vx, ball.vy, ball.vz) * 34);
+      // Update Scientific Robotics HUD Telemetry
+      const sm = SPIN_META[ball.spinKind];
+      const pi = PITCH_INFO[wristPreset];
       const scoreSt: MetricStatus = playerScore > aiScore ? 'nominal' : playerScore < aiScore ? 'caution' : 'info';
+      const spinMatchesNow = ball.vz < 0 && pi.counters === ball.spinKind;
+
       host.hud.updateMetric('score', {
         value: `我 ${playerScore} : ${aiScore} AI`,
         ratio: clamp((playerScore + 1) / (playerScore + aiScore + 2), 0.15, 0.85),
         status: scoreSt,
       });
-      host.hud.updateMetric('rally', {
-        value: `${rallyCount} 板 · ${maxRally} 最高`,
-        ratio: clamp(rallyCount / 10, 0, 1),
-        status: rallyCount >= 5 ? 'nominal' : 'info',
+      host.hud.updateMetric('spin', {
+        value: ball.vz < 0 ? `${sm.label.slice(0, 3)} ${sm.rpm}` : '我方出球中',
+        status: ball.vz < 0 ? (ball.spinKind === 'topspin' ? 'critical' : ball.spinKind === 'backspin' ? 'info' : 'nominal') : 'info',
       });
-      host.hud.updateMetric('speed', {
-        value: `${kmh} km/h`,
-        ratio: clamp(kmh / 145, 0, 1),
-        status: ball.isSmash ? 'caution' : 'info',
+      host.hud.updateMetric('wrist', {
+        value: `${pi.short}${ekfAutoComp ? ' (EKF)' : ''}`,
+        status: ball.vz < 0 ? (spinMatchesNow ? 'nominal' : 'caution') : 'info',
       });
       host.hud.updateMetric('smash', {
-        value: smashEnergy >= 80 ? '满能烈焰暴扣!' : `${Math.round(smashEnergy)}%`,
+        value: `EKF ${Math.round(ball.ekfConfidence * 100)}% · 能${Math.round(smashEnergy)}%`,
         ratio: smashEnergy / 100,
-        status: smashEnergy >= 80 ? 'nominal' : 'info',
+        status: smashEnergy >= 75 || ball.isPopupHigh ? 'nominal' : 'info',
       });
     };
 
@@ -633,48 +885,55 @@ export const yunhePingpongGame: GameModule = {
       ctx.save();
       ctx.translate(sxOff, syOff);
 
-      // 1. Draw Far AI Humanoid Ping-Pong Master behind the table!
-      const aiBase = project3D(aiX, 0.0, TABLE_LEN + 0.22, w, h);
+      // 1. Far Opponent 7-DOF Humanoid Robot (with visible articulated Forehand/Backhand Elbow!)
+      const aiBase = project3D(aiX, 0.0, TABLE_LEN + 0.24, w, h);
       const aiScale = aiBase.scale / 210;
       ctx.save();
       ctx.translate(aiBase.sx, aiBase.sy);
       ctx.scale(aiScale, aiScale);
-      // Humanoid Torso & Head
-      ctx.fillStyle = '#334155';
-      ctx.strokeStyle = '#fb7185';
-      ctx.lineWidth = 2.4;
+      // Torso
+      ctx.fillStyle = '#293548';
+      ctx.strokeStyle = aiStallTimer > 0 ? '#fde047' : '#fb7185';
+      ctx.lineWidth = 2.6;
       ctx.beginPath();
-      ctx.roundRect(-24, -108, 48, 56, 12);
+      ctx.roundRect(-25, -108, 50, 58, 12);
       ctx.fill();
       ctx.stroke();
+      // Head + Stereo Visor
       ctx.fillStyle = '#0f172a';
       ctx.beginPath();
       ctx.arc(0, -128, 16, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = '#fb7185';
       ctx.stroke();
-      // AI Glowing Red Racket Swinging
-      const swingRot = aiSwingTimer > 0 ? Math.sin(aiSwingTimer * 24) * 0.7 : 0;
-      ctx.save();
-      ctx.translate(28, -82);
-      ctx.rotate(swingRot);
-      ctx.fillStyle = '#fb7185';
-      ctx.strokeStyle = '#fecdd3';
-      ctx.lineWidth = 2;
+      // Articulated Right 7-DOF Arm reaching toward ball
+      const armReachX = clamp((ball.x - aiX) * 65, -44, 46);
+      const aiIk = solveTwoBoneIK(22, -92, armReachX, -76, 32, 32, aiStallTimer > 0 ? -1 : 1);
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.ellipse(10, -8, 15, 18, 0.2, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(22, -92);
+      ctx.lineTo(aiIk.knee.x, aiIk.knee.y);
+      ctx.lineTo(aiIk.foot.x, aiIk.foot.y);
       ctx.stroke();
-      ctx.restore();
+      ctx.fillStyle = aiStallTimer > 0 ? '#fde047' : '#fb7185';
+      ctx.beginPath();
+      ctx.ellipse(aiIk.foot.x, aiIk.foot.y - 6, 13, 16, aiSwingTimer > 0 ? 0.5 : 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      if (aiStallTimer > 0) {
+        ctx.fillStyle = '#fde047';
+        ctx.font = '800 13px "Microsoft YaHei UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⚡ 肘部构型奇异卡顿!', 0, -154);
+      }
       ctx.restore();
 
-      // 2. Draw 3D Perspective Asian Games Ping-Pong Table!
+      // 2. 3D Perspective Asian Games Table
       const pFL = project3D(-TABLE_HALF_W, 0, 0, w, h);
       const pFR = project3D(TABLE_HALF_W, 0, 0, w, h);
       const pBL = project3D(-TABLE_HALF_W, 0, TABLE_LEN, w, h);
       const pBR = project3D(TABLE_HALF_W, 0, TABLE_LEN, w, h);
 
-      // Table Under-Apron / Legs
       const legFL = project3D(-TABLE_HALF_W * 0.85, -0.55, 0.1, w, h);
       const legFR = project3D(TABLE_HALF_W * 0.85, -0.55, 0.1, w, h);
       ctx.fillStyle = '#071224';
@@ -686,7 +945,6 @@ export const yunhePingpongGame: GameModule = {
       ctx.closePath();
       ctx.fill();
 
-      // Luminous Sapphire-Blue Asian Games Tabletop
       const tblGrad = ctx.createLinearGradient(0, pBL.sy, 0, pFL.sy);
       tblGrad.addColorStop(0, '#0c2c54');
       tblGrad.addColorStop(0.5, '#103b6d');
@@ -699,27 +957,65 @@ export const yunhePingpongGame: GameModule = {
       ctx.lineTo(pFL.sx, pFL.sy);
       ctx.closePath();
       ctx.fill();
-
-      // Crisp White Sidelines + Center Doubles Line
       ctx.strokeStyle = 'rgba(241, 245, 249, 0.88)';
       ctx.lineWidth = 3;
       ctx.stroke();
 
+      // Center line
       const cNear = project3D(0, 0, 0, w, h);
       const cFar = project3D(0, 0, TABLE_LEN, w, h);
-      ctx.strokeStyle = 'rgba(241, 245, 249, 0.42)';
-      ctx.lineWidth = 1.8;
+      ctx.strokeStyle = 'rgba(241, 245, 249, 0.36)';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.moveTo(cFar.sx, cFar.sy);
       ctx.lineTo(cNear.sx, cNear.sy);
       ctx.stroke();
 
-      // 3. Draw 3D Center Net
+      // 3. Opponent Kinematic Crossover Singularity Band on Far Half! (Educational Tactic Overlay)
+      const singL = clamp(aiX - 0.21, -TABLE_HALF_W, TABLE_HALF_W);
+      const singR = clamp(aiX + 0.21, -TABLE_HALF_W, TABLE_HALF_W);
+      const sNL = project3D(singL, 0.004, NET_Z + 0.08, w, h);
+      const sNR = project3D(singR, 0.004, NET_Z + 0.08, w, h);
+      const sFL = project3D(singL, 0.004, TABLE_LEN - 0.04, w, h);
+      const sFR = project3D(singR, 0.004, TABLE_LEN - 0.04, w, h);
+
+      ctx.fillStyle = physicsOverlay ? 'rgba(251, 191, 36, 0.22)' : 'rgba(251, 191, 36, 0.11)';
+      ctx.beginPath();
+      ctx.moveTo(sNL.sx, sNL.sy);
+      ctx.lineTo(sNR.sx, sNR.sy);
+      ctx.lineTo(sFR.sx, sFR.sy);
+      ctx.lineTo(sFL.sx, sFL.sy);
+      ctx.closePath();
+      ctx.fill();
+      if (physicsOverlay) {
+        ctx.strokeStyle = 'rgba(251, 191, 36, 0.65)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const labelP = project3D(aiX, 0.01, TABLE_LEN - 0.26, w, h);
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '800 10.5px "Microsoft YaHei UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('中路奇异区', labelP.sx, labelP.sy);
+      }
+
+      // Player Aim Target Crosshair projected onto Opponent's Half!
+      const aimFarX = clamp(pX * 0.92, -0.92, 0.92);
+      const aimP = project3D(aimFarX, 0.01, TABLE_LEN - 0.42, w, h);
+      ctx.strokeStyle = Math.abs(aimFarX - aiX) < 0.22 ? '#fde047' : 'rgba(45, 212, 191, 0.65)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(aimP.sx, aimP.sy, 11, 0, Math.PI * 2);
+      ctx.moveTo(aimP.sx - 15, aimP.sy);
+      ctx.lineTo(aimP.sx + 15, aimP.sy);
+      ctx.stroke();
+
+      // 4. Center Net
       const netBL = project3D(-TABLE_HALF_W - 0.08, 0, NET_Z, w, h);
       const netBR = project3D(TABLE_HALF_W + 0.08, 0, NET_Z, w, h);
       const netTL = project3D(-TABLE_HALF_W - 0.08, 0.16, NET_Z, w, h);
       const netTR = project3D(TABLE_HALF_W + 0.08, 0.16, NET_Z, w, h);
-
       ctx.fillStyle = 'rgba(15, 23, 42, 0.56)';
       ctx.beginPath();
       ctx.moveTo(netBL.sx, netBL.sy);
@@ -735,23 +1031,64 @@ export const yunhePingpongGame: GameModule = {
       ctx.lineTo(netTR.sx, netTR.sy);
       ctx.stroke();
 
-      // 4. Stereo-Vision Landing Prediction Ring (Physics X-Ray V)
-      if (physicsOverlay) {
-        const pred = predictLandingOnNear();
-        if (pred) {
-          const pp = project3D(pred.x, 0.01, pred.z, w, h);
-          const rx = 0.14 * pp.scale;
-          ctx.strokeStyle = '#2dd4bf';
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.ellipse(pp.sx, pp.sy, rx, rx * 0.42, 0, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.fillStyle = 'rgba(45, 212, 191, 0.18)';
-          ctx.fill();
+      // 5. DUAL PREDICTION RINGS: Gray Dashed (Naive Parabola) vs Cyan Solid (EKF Spin-Augmented)!
+      const dual = predictDualLanding();
+      if (physicsOverlay && dual.naive) {
+        const np = project3D(dual.naive.x, 0.008, dual.naive.z, w, h);
+        const nr = 0.12 * np.scale;
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.65)';
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.ellipse(np.sx, np.sy, nr, nr * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 9.5px "Microsoft YaHei UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('无旋预测(偏差)', np.sx, np.sy + nr * 0.45 + 11);
+      }
+      if (dual.ekf) {
+        const ep = project3D(dual.ekf.x, 0.01, dual.ekf.z, w, h);
+        const er = (0.19 - ball.ekfConfidence * 0.08) * ep.scale;
+        ctx.strokeStyle = ball.isPopupHigh ? '#fde047' : '#2dd4bf';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.ellipse(ep.sx, ep.sy, er, er * 0.42, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.fillStyle = ball.isPopupHigh ? 'rgba(253, 224, 71, 0.20)' : 'rgba(45, 212, 191, 0.18)';
+        ctx.fill();
+        if (physicsOverlay) {
+          ctx.fillStyle = '#99f6e4';
+          ctx.font = '800 10px "Microsoft YaHei UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`EKF锁定 ${Math.round(ball.ekfConfidence * 100)}%`, ep.sx, ep.sy - er * 0.45 - 6);
         }
       }
 
-      // 5. Ball Table Shadow + 3D Neon Curved Trail + Ball Sphere!
+      // 6. Dual 500 Hz Stereo Optical Tracking Pods & Soft Cyan Scan Beams!
+      const bp = project3D(ball.x, ball.y, ball.z, w, h);
+      const podL = project3D(-TABLE_HALF_W - 0.16, 0.18, 0.1, w, h);
+      const podR = project3D(TABLE_HALF_W + 0.16, 0.18, 0.1, w, h);
+      for (const pod of [podL, podR]) {
+        ctx.fillStyle = '#0f1c30';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.roundRect(pod.sx - 10, pod.sy - 8, 20, 16, 5);
+        ctx.fill();
+        ctx.stroke();
+        if (physicsOverlay && !serving) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.16)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(pod.sx, pod.sy);
+          ctx.lineTo(bp.sx, bp.sy);
+          ctx.stroke();
+        }
+      }
+
+      // 7. Ball Shadow + Trail + 3D Spin Ring Badge!
       if (Math.abs(ball.x) <= TABLE_HALF_W + 0.3 && ball.z >= -0.1 && ball.z <= TABLE_LEN + 0.1) {
         const sh = project3D(ball.x, 0.005, ball.z, w, h);
         const sr = clamp(0.055 * sh.scale, 3, 18);
@@ -761,13 +1098,9 @@ export const yunhePingpongGame: GameModule = {
         ctx.fill();
       }
 
+      const sm = SPIN_META[ball.spinKind];
       if (ball.trail.length > 1) {
-        const trailCol = ball.isSmash
-          ? 'rgba(253, 224, 71, 0.72)'
-          : Math.abs(ball.spinX) > 0.85
-          ? 'rgba(45, 212, 191, 0.65)'
-          : 'rgba(251, 146, 60, 0.55)';
-        ctx.strokeStyle = trailCol;
+        ctx.strokeStyle = ball.isSmash ? 'rgba(253, 224, 71, 0.78)' : `rgba(${sm.rgb}, 0.62)`;
         ctx.lineCap = 'round';
         for (let i = 1; i < ball.trail.length; i++) {
           const a = project3D(ball.trail[i - 1].x, ball.trail[i - 1].y, ball.trail[i - 1].z, w, h);
@@ -780,82 +1113,114 @@ export const yunhePingpongGame: GameModule = {
         }
       }
 
-      const bp = project3D(ball.x, ball.y, ball.z, w, h);
-      const br = clamp(0.045 * bp.scale, 5.5, 22);
-      drawAdditiveGlow(ctx, bp.sx, bp.sy, br * 2.3, ball.isSmash ? '253, 224, 71' : '251, 146, 60', 0.55);
+      const br = clamp(0.046 * bp.scale, 6, 22);
+      drawAdditiveGlow(ctx, bp.sx, bp.sy, br * 2.4, ball.isSmash ? '253,224,71' : sm.rgb, 0.58);
       ctx.fillStyle = ball.isSmash ? '#fef08a' : '#fff7ed';
-      ctx.strokeStyle = ball.isSmash ? '#f97316' : '#fb923c';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = ball.isSmash ? '#f97316' : sm.color;
+      ctx.lineWidth = 2.4;
       ctx.beginPath();
       ctx.arc(bp.sx, bp.sy, br, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // 6. Player Translucent Holographic Carbon Paddle + Articulated Wrist!
+      // Clear Incoming Spin Prompt right above approaching ball!
+      if (!serving && ball.vz < 0 && ball.z > 0.25 && ball.z < 2.25) {
+        ctx.fillStyle = 'rgba(5, 13, 24, 0.88)';
+        ctx.strokeStyle = ball.isPopupHigh ? '#fde047' : sm.color;
+        ctx.lineWidth = 1.6;
+        const txt = ball.isPopupHigh ? '⚡ 奇异点高球 · Space 暴扣!' : `${sm.label.slice(0, 3)} → ${sm.tip}`;
+        ctx.font = '800 11.5px "Microsoft YaHei UI", sans-serif';
+        const tw = Math.ceil(ctx.measureText(txt).width) + 18;
+        ctx.beginPath();
+        ctx.roundRect(bp.sx - tw * 0.5, bp.sy - br - 28, tw, 22, 9);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = ball.isPopupHigh ? '#fde047' : sm.color;
+        ctx.textAlign = 'center';
+        ctx.fillText(txt, bp.sx, bp.sy - br - 13);
+      }
+
+      // 8. NEAR-SIDE 7-DOF ARTICULATED IK ROBOTIC ARM + WRIST-TILTED CARBON PADDLE!
       const padPos = project3D(pX, pY, 0.02, w, h);
-      const padR = clamp(0.165 * padPos.scale, 28, 52);
-      const tilt = clamp(pVx * 0.22, -0.48, 0.48);
+      const shoulderPos = project3D(0.85, -0.35, -0.35, w, h);
+      const armIk = solveTwoBoneIK(shoulderPos.sx, shoulderPos.sy, padPos.sx, padPos.sy + 26, 170, 155, 1);
+
+      // Articulated Carbon Arm Links
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = '#334155';
+      ctx.lineWidth = 16;
+      ctx.beginPath();
+      ctx.moveTo(shoulderPos.sx, shoulderPos.sy);
+      ctx.lineTo(armIk.knee.x, armIk.knee.y);
+      ctx.stroke();
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(armIk.knee.x, armIk.knee.y);
+      ctx.lineTo(padPos.sx, padPos.sy + 26);
+      ctx.stroke();
+      // Glowing Elbow & Wrist QDD Actuator Rings
+      for (const j of [armIk.knee, { x: padPos.sx, y: padPos.sy + 26 }]) {
+        ctx.fillStyle = '#091426';
+        ctx.beginPath();
+        ctx.arc(j.x, j.y, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = PITCH_INFO[wristPreset].color;
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+      }
+
+      // Translucent Carbon Paddle visibly angled by Wrist Pitch Preset (-20° / 0° / +24°)!
+      const padR = clamp(0.165 * padPos.scale, 28, 50);
+      const pi = PITCH_INFO[wristPreset];
+      const pitchScaleY = wristPreset === 'press' ? 0.68 : wristPreset === 'lift' ? 0.82 : 1.0;
+      const tilt = clamp(pVx * 0.18, -0.42, 0.42);
       const isSwinging = pSwingTimer > 0;
 
       ctx.save();
       ctx.translate(padPos.sx, padPos.sy);
       ctx.rotate(tilt + (isSwinging ? -0.35 : 0));
 
-      if (isSwinging || smashEnergy >= 80) {
-        drawAdditiveGlow(ctx, 0, 0, padR * 1.45, smashEnergy >= 80 ? '253, 224, 71' : '45, 212, 191', isSwinging ? 0.65 : 0.28);
-      }
-
-      // Robotic carbon paddle handle
-      ctx.fillStyle = '#1e293b';
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = isSwinging ? 'rgba(253, 224, 71, 0.48)' : `rgba(${pi.counters === 'topspin' ? '251,113,133' : pi.counters === 'backspin' ? '56,189,248' : '45,212,191'}, 0.28)`;
+      ctx.strokeStyle = isSwinging ? '#fde047' : pi.color;
+      ctx.lineWidth = isSwinging ? 3.5 : 2.8;
       ctx.beginPath();
-      ctx.roundRect(-8, padR * 0.72, 16, padR * 0.85, 5);
+      ctx.ellipse(0, 0, padR * 0.94, padR * pitchScaleY, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Translucent rubber face so you ALWAYS see the incoming ball clearly!
-      ctx.fillStyle = isSwinging
-        ? 'rgba(251, 191, 36, 0.52)'
-        : smashEnergy >= 80
-        ? 'rgba(251, 146, 60, 0.36)'
-        : 'rgba(45, 212, 191, 0.30)';
-      ctx.strokeStyle = isSwinging ? '#fde047' : smashEnergy >= 80 ? '#fb923c' : '#2dd4bf';
-      ctx.lineWidth = isSwinging ? 3.5 : 2.6;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, padR * 0.92, padR, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      // Sweet-spot crosshair
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(0, 0, padR * 0.36, 0, Math.PI * 2);
-      ctx.stroke();
+      // Wrist Pitch Angle Callout right on the paddle face!
+      ctx.rotate(-(tilt + (isSwinging ? -0.35 : 0)));
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 11px "Cascadia Mono", "Microsoft YaHei UI", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText(pi.short, 0, 4);
       ctx.restore();
 
-      // Point / Serve Prompt Banner
+      // Diagnosis / Score Banner
       if (pointBannerTimer > 0) {
         const cx = Math.round((w - 304) * 0.50);
-        const cy = Math.round(h * 0.22);
-        ctx.fillStyle = 'rgba(5, 13, 24, 0.88)';
+        const cy = Math.round(h * 0.21);
+        ctx.fillStyle = 'rgba(5, 13, 24, 0.92)';
         ctx.strokeStyle = pointBannerColor;
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.roundRect(cx - 175, cy - 24, 350, 48, 14);
+        ctx.roundRect(cx - 220, cy - 30, 440, 62, 14);
         ctx.fill();
         ctx.stroke();
         ctx.fillStyle = pointBannerColor;
-        ctx.font = '800 18px "Microsoft YaHei UI", sans-serif';
+        ctx.font = '800 17px "Microsoft YaHei UI", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(pointBanner, cx, cy + 6);
+        ctx.fillText(pointBanner, cx, cy - 4);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '600 12px "Microsoft YaHei UI", sans-serif';
+        ctx.fillText(pointBannerSub, cx, cy + 18);
       } else if (serving && ball.lastHitter === 'player') {
         const cx = Math.round((w - 304) * 0.50);
         ctx.fillStyle = '#fde68a';
-        ctx.font = '800 15px "Microsoft YaHei UI", sans-serif';
+        ctx.font = '800 14.5px "Microsoft YaHei UI", sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('我方发球 · 点击左键 / Space 立即发球!', cx, Math.round(h * 0.22));
+        ctx.fillText('我方发球 · 瞄准对手金色中路奇异区，点左键/Space 发球!', cx, Math.round(h * 0.21));
       }
 
       particles.draw(ctx);
@@ -870,13 +1235,22 @@ export const yunhePingpongGame: GameModule = {
       const { width: w, height: h } = canvasHandle.getSize();
       const centerX = (w - 304) * 0.50;
       const halfSpan = Math.max(180, (w - 340) * 0.38);
-      pTargetX = clamp((mx - centerX) / halfSpan, -1.22, 1.22);
-      pTargetY = clamp(0.68 - ((my - h * 0.38) / (h * 0.48)) * 0.56, 0.14, 0.72);
+      pTargetX = clamp((mx - centerX) / halfSpan, -1.18, 1.18);
+      pTargetY = clamp(0.66 - ((my - h * 0.38) / (h * 0.48)) * 0.54, 0.14, 0.7);
     };
 
     const onPointerDown = (e: PointerEvent) => {
       if (paused || finished || e.button !== 0) return;
       triggerPlayerSmashSwing();
+    };
+
+    const onWheel = (e: WheelEvent) => {
+      if (paused || finished) return;
+      e.preventDefault();
+      const order: PitchPreset[] = ['press', 'flat', 'lift'];
+      const cur = order.indexOf(wristPreset);
+      const next = order[clamp(cur + (e.deltaY > 0 ? 1 : -1), 0, 2)];
+      if (next !== wristPreset) setWristPreset(next);
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
@@ -886,7 +1260,11 @@ export const yunhePingpongGame: GameModule = {
       if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
       if (k === 'w' || e.key === 'ArrowUp') keys.up = true;
       if (k === 's' || e.key === 'ArrowDown') keys.down = true;
-      if (e.code === 'Space' && !e.repeat) {
+      if (e.key === '1' || k === 'q') setWristPreset('press');
+      else if (e.key === '2') setWristPreset('flat');
+      else if (e.key === '3' || k === 'e') setWristPreset('lift');
+      else if (k === 't' && !e.repeat) toggleEkfAuto();
+      else if (e.code === 'Space' && !e.repeat) {
         e.preventDefault();
         triggerPlayerSmashSwing();
       }
@@ -902,6 +1280,7 @@ export const yunhePingpongGame: GameModule = {
 
     canvasHandle.canvas.addEventListener('pointermove', onPointerMove);
     canvasHandle.canvas.addEventListener('pointerdown', onPointerDown);
+    canvasHandle.canvas.addEventListener('wheel', onWheel, { passive: false });
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
@@ -932,6 +1311,7 @@ export const yunhePingpongGame: GameModule = {
         cancelAnimationFrame(rafId);
         canvasHandle.canvas.removeEventListener('pointermove', onPointerMove);
         canvasHandle.canvas.removeEventListener('pointerdown', onPointerDown);
+        canvasHandle.canvas.removeEventListener('wheel', onWheel);
         window.removeEventListener('keydown', onKeyDown);
         window.removeEventListener('keyup', onKeyUp);
         canvasHandle.destroy();

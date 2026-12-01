@@ -2,7 +2,7 @@ export type GameId =
   | 'qiantang-parkour'
   | 'wulin-kungfu'
   | 'huanglong-soccer'
-  | 'yunqi-arena'
+  | 'hubin-guidedog'
   | 'lotus-beat'
   | 'feilai-climb'
   | 'yunhe-pingpong'

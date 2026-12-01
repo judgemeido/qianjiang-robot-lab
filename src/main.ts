@@ -273,12 +273,12 @@ class QianjiangRobotLabApp {
       return;
     }
 
-    // Reserve keys 1-4 inside games that use them (feilai-climb, xianghu-gait, yunqi-arena)
+    // Reserve keys 1-4 inside games that use them (feilai-climb, xianghu-gait, yunhe-pingpong)
     const allowNumSwitch =
       !this.activeGameModule ||
       (this.activeGameModule.meta.id !== 'feilai-climb' &&
         this.activeGameModule.meta.id !== 'xianghu-gait' &&
-        this.activeGameModule.meta.id !== 'yunqi-arena');
+        this.activeGameModule.meta.id !== 'yunhe-pingpong');
 
     if (allowNumSwitch && /^[1-8]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const idx = Number(e.key) - 1;

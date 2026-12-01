@@ -2,7 +2,7 @@ import type { GameId, GameModule } from './game-interface';
 import { qiantangParkourGame } from '../games/01-qiantang-parkour';
 import { wulinKungfuGame } from '../games/02-wulin-kungfu';
 import { huanglongSoccerGame } from '../games/03-huanglong-soccer';
-import { yunqiArenaGame } from '../games/04-yunqi-arena';
+import { hubinGuidedogGame } from '../games/04-hubin-guidedog';
 import { lotusBeatGame } from '../games/05-lotus-beat';
 import { feilaiClimbGame } from '../games/06-feilai-climb';
 import { yunhePingpongGame } from '../games/07-yunhe-pingpong';
@@ -12,7 +12,7 @@ export const GAME_MODULES: GameModule[] = [
   qiantangParkourGame,
   wulinKungfuGame,
   huanglongSoccerGame,
-  yunqiArenaGame,
+  hubinGuidedogGame,
   lotusBeatGame,
   feilaiClimbGame,
   yunhePingpongGame,
