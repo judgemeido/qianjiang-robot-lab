@@ -17,10 +17,10 @@ interface HubCallout {
 const ROBOT_CALLOUTS: Record<GameId, HubCallout> = {
   'wulin-kungfu': { mx: -82, my: -66, cx: -240, cy: -168 },
   'lotus-beat': { mx: -66, my: -124, cx: -252, cy: -56 },
-  'longjing-hands': { mx: -124, my: 8, cx: -252, cy: 58 },
-  'binjiang-factory': { mx: -26, my: -4, cx: -222, cy: 170 },
+  'yunqi-arena': { mx: -124, my: 8, cx: -252, cy: 58 },
+  'yunhe-pingpong': { mx: -26, my: -4, cx: -222, cy: 170 },
   'qiantang-parkour': { mx: 94, my: 56, cx: 238, cy: -168 },
-  'liangzhu-puzzle': { mx: 96, my: -14, cx: 248, cy: -56 },
+  'huanglong-soccer': { mx: 96, my: -14, cx: 248, cy: -56 },
   'feilai-climb': { mx: 54, my: 106, cx: 248, cy: 58 },
   'xianghu-gait': { mx: 18, my: 64, cx: 222, cy: 170 },
 };
@@ -83,7 +83,7 @@ export class LabHub {
     bottomTitle.innerHTML = `
       <div class="hub-hero-eyebrow"><span class="hub-live-dot"></span>30.25°N 120.21°E · 浙江杭州 · 8大具身机器人实景实训</div>
       <h1 class="hub-hero-title">钱塘·具身智造实验室</h1>
-      <p class="hub-hero-desc">从钱塘江大潮到西湖断桥、龙井茶山与良渚古城：探索 8 种截然不同的人形机器人与四足机器狗原创交互挑战。</p>
+      <p class="hub-hero-desc">从钱塘江大潮到西湖断桥、黄龙亚运绿茵、云栖全息场与运河玉琮国球馆：8 款高燃原创具身机器人与四足机器狗实战体验。</p>
     `;
     this.element.appendChild(bottomTitle);
 

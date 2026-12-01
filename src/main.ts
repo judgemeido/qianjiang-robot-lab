@@ -273,11 +273,12 @@ class QianjiangRobotLabApp {
       return;
     }
 
-    // Reserve keys 1-4 inside games that use them (feilai-climb, xianghu-gait)
+    // Reserve keys 1-4 inside games that use them (feilai-climb, xianghu-gait, yunqi-arena)
     const allowNumSwitch =
       !this.activeGameModule ||
       (this.activeGameModule.meta.id !== 'feilai-climb' &&
-        this.activeGameModule.meta.id !== 'xianghu-gait');
+        this.activeGameModule.meta.id !== 'xianghu-gait' &&
+        this.activeGameModule.meta.id !== 'yunqi-arena');
 
     if (allowNumSwitch && /^[1-8]$/.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) {
       const idx = Number(e.key) - 1;
@@ -293,7 +294,7 @@ class QianjiangRobotLabApp {
     const k = e.key.toLowerCase();
     if (k === 'm') {
       this.toggleMute();
-    } else if (k === 'f' && this.activeGameModule?.meta.id !== 'lotus-beat' && this.activeGameModule?.meta.id !== 'binjiang-factory') {
+    } else if (k === 'f' && this.activeGameModule?.meta.id !== 'lotus-beat') {
       this.toggleFullscreen();
     } else if (k === 'v' && this.activeHud && this.activeGameInstance) {
       this.audio.playSwitch();

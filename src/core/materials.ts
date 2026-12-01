@@ -11,11 +11,11 @@ import { isLowPerf } from './perf-profile';
 export type SceneBackdropId =
   | 'qiantang'
   | 'westlake'
-  | 'longjing'
-  | 'liangzhu'
+  | 'huanglong'
+  | 'yunqi'
   | 'lotus-stage'
   | 'feilai'
-  | 'binjiang'
+  | 'yunhe-pong'
   | 'xianghu';
 
 type PhotoAssetId = 'qiantang' | 'westlake' | 'hero-duo';
@@ -93,120 +93,64 @@ function paintProceduralScene(
 ): void {
   const sky = ctx.createLinearGradient(0, 0, 0, h);
 
-  if (id === 'longjing') {
-    // Misty Longjing Tea Hills (梅家坞明前茶山)
-    sky.addColorStop(0, '#091f2a');
-    sky.addColorStop(0.38, '#133a44');
-    sky.addColorStop(0.7, '#0d2b2b');
-    sky.addColorStop(1, '#071819');
+  if (id === 'huanglong') {
+    // Hangzhou Huanglong Sports Center Floodlit RoboCup Arena (杭州黄龙体育场亚运绿茵)
+    sky.addColorStop(0, '#04121b');
+    sky.addColorStop(0.5, '#07222b');
+    sky.addColorStop(1, '#041418');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Soft golden dawn sun behind mist
-    const sun = ctx.createRadialGradient(w * 0.72, h * 0.24, 8, w * 0.72, h * 0.24, w * 0.34);
-    sun.addColorStop(0, 'rgba(253, 224, 138, 0.34)');
-    sun.addColorStop(0.45, 'rgba(56, 189, 148, 0.14)');
-    sun.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = sun;
-    ctx.fillRect(0, 0, w, h);
-
-    // Distant misty Jiangnan mountain silhouettes
-    const drawHill = (baseY: number, amp: number, freq: number, phase: number, color: string) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 24) {
-        const y = baseY + Math.sin(x * freq + phase) * amp + Math.cos(x * freq * 0.53) * (amp * 0.45);
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-    };
-
-    drawHill(h * 0.38, h * 0.06, 0.0042, 0.4, 'rgba(18, 56, 62, 0.75)');
-    drawHill(h * 0.5, h * 0.07, 0.0055, 1.9, 'rgba(14, 52, 46, 0.85)');
-
-    // Sculpted Longjing tea terrace rows
-    for (let row = 0; row < 6; row++) {
-      const y0 = h * (0.56 + row * 0.075);
-      ctx.fillStyle = row % 2 === 0 ? 'rgba(17, 68, 52, 0.72)' : 'rgba(12, 54, 42, 0.8)';
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      for (let x = 0; x <= w; x += 20) {
-        const y = y0 + Math.sin(x * 0.0065 + row * 1.1) * (16 + row * 3);
-        ctx.lineTo(x, y);
-      }
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-
-      // Highlight dew ridge on top of each tea terrace
-      ctx.strokeStyle = 'rgba(110, 231, 183, 0.18)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      for (let x = 0; x <= w; x += 20) {
-        const y = y0 + Math.sin(x * 0.0065 + row * 1.1) * (16 + row * 3);
-        if (x === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
+    // Dual Huanglong stadium suspended cable-stayed floodlight halos
+    for (const [fx, fy, col] of [
+      [w * 0.14, h * 0.12, 'rgba(56, 217, 255, 0.22)'],
+      [w * 0.72, h * 0.12, 'rgba(52, 211, 153, 0.22)'],
+      [w * 0.43, h * 0.88, 'rgba(251, 191, 36, 0.12)'],
+    ] as [number, number, string][]) {
+      const g = ctx.createRadialGradient(fx, fy, 10, fx, fy, w * 0.34);
+      g.addColorStop(0, col);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
     }
 
-    // Jiangnan white-wall grey-tile tea pavilion silhouette
-    const px = w * 0.22;
-    const py = h * 0.48;
-    ctx.fillStyle = 'rgba(215, 235, 230, 0.18)';
-    ctx.fillRect(px - 36, py, 72, 30);
-    ctx.fillStyle = 'rgba(12, 26, 32, 0.85)';
-    ctx.beginPath();
-    ctx.moveTo(px - 52, py + 2);
-    ctx.quadraticCurveTo(px, py - 24, px + 52, py + 2);
-    ctx.lineTo(px + 42, py + 8);
-    ctx.lineTo(px - 42, py + 8);
-    ctx.closePath();
-    ctx.fill();
-  } else if (id === 'liangzhu') {
-    // Liangzhu Ancient City Archaeological Glass Dome (良渚古城莫角山发掘舱)
-    sky.addColorStop(0, '#0a0f1d');
-    sky.addColorStop(0.5, '#131d31');
-    sky.addColorStop(1, '#09111d');
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, h);
-
-    // Architectural glass dome ribs
-    ctx.strokeStyle = 'rgba(45, 212, 191, 0.12)';
+    // Stadium structural bowl ribs around outer edges
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.11)';
     ctx.lineWidth = 2;
-    for (let i = 0; i < 6; i++) {
-      const rx = w * (0.14 + i * 0.145);
-      ctx.beginPath();
-      ctx.ellipse(w * 0.5, h * 0.92, rx, h * 0.82, 0, Math.PI, Math.PI * 2);
-      ctx.stroke();
-    }
-
-    // Warm museum spotlights + jade Cong sacred aura
-    const spot1 = ctx.createRadialGradient(w * 0.3, h * 0.25, 10, w * 0.3, h * 0.55, w * 0.36);
-    spot1.addColorStop(0, 'rgba(251, 191, 36, 0.16)');
-    spot1.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = spot1;
-    ctx.fillRect(0, 0, w, h);
-
-    const spot2 = ctx.createRadialGradient(w * 0.72, h * 0.35, 10, w * 0.72, h * 0.55, w * 0.34);
-    spot2.addColorStop(0, 'rgba(45, 212, 191, 0.16)');
-    spot2.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = spot2;
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle carved Liangzhu Shenhui emblem watermark in background
-    ctx.save();
-    ctx.translate(w * 0.5, h * 0.45);
-    ctx.strokeStyle = 'rgba(251, 191, 36, 0.08)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(-140, -140, 280, 280);
     ctx.beginPath();
-    ctx.arc(0, 0, 96, 0, Math.PI * 2);
+    ctx.ellipse(w * 0.44, h * 0.5, w * 0.48, h * 0.46, 0, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.restore();
+  } else if (id === 'yunqi') {
+    // Hangzhou Yunqi Town Embodied AI Holographic Stress-Test Dome (云栖小镇全息试炼场)
+    sky.addColorStop(0, '#070917');
+    sky.addColorStop(0.5, '#0f132c');
+    sky.addColorStop(1, '#060a18');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // Concentric cyber-grid hex dome glows
+    const g1 = ctx.createRadialGradient(w * 0.42, h * 0.5, 20, w * 0.42, h * 0.5, w * 0.42);
+    g1.addColorStop(0, 'rgba(139, 92, 246, 0.18)');
+    g1.addColorStop(0.55, 'rgba(45, 212, 191, 0.08)');
+    g1.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g1;
+    ctx.fillRect(0, 0, w, h);
+
+    // Precision dark hex-grid arena backdrop
+    ctx.strokeStyle = 'rgba(129, 140, 248, 0.09)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < w; x += 56) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 0; y < h; y += 56) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
   } else if (id === 'feilai') {
     // Lingyin Feilai Peak / Baoshi Hill Danxia Limestone Cliff (灵隐飞来峰 / 宝石山)
     sky.addColorStop(0, '#071422');
@@ -251,48 +195,46 @@ function paintProceduralScene(
     ctx.lineTo(w, h);
     ctx.closePath();
     ctx.fill();
-  } else if (id === 'binjiang') {
-    // Binjiang High-Tech Zone "China Vision Valley" Smart Robotics Factory
-    sky.addColorStop(0, '#08101e');
-    sky.addColorStop(0.55, '#0f1c32');
-    sky.addColorStop(1, '#09111f');
+  } else if (id === 'yunhe-pong') {
+    // Hangzhou Grand Canal Sports Park "Yucong" Asian Games Table Tennis Center (拱墅运河国球中心)
+    sky.addColorStop(0, '#060c1d');
+    sky.addColorStop(0.45, '#0d1a38');
+    sky.addColorStop(0.76, '#101830');
+    sky.addColorStop(1, '#080e1c');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Overhead industrial steel truss ceiling
-    ctx.strokeStyle = 'rgba(100, 165, 220, 0.14)';
-    ctx.lineWidth = 2;
+    // Iconic "Yucong" rounded-square arena ceiling light ring!
+    ctx.save();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.moveTo(0, h * 0.14);
-    ctx.lineTo(w, h * 0.14);
-    for (let x = 0; x < w; x += 64) {
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x + 32, h * 0.14);
-      ctx.lineTo(x + 64, 0);
-    }
+    ctx.ellipse(w * 0.44, h * 0.12, w * 0.28, h * 0.06, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Panoramic factory window showing Binjiang night skyline
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.06)';
-    ctx.fillRect(w * 0.08, h * 0.18, w * 0.84, h * 0.24);
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.18)';
-    ctx.strokeRect(w * 0.08, h * 0.18, w * 0.84, h * 0.24);
+    // Arena center spotlight beam onto table
+    const beam = ctx.createRadialGradient(w * 0.44, h * 0.44, 24, w * 0.44, h * 0.48, w * 0.38);
+    beam.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+    beam.addColorStop(0.55, 'rgba(249, 115, 22, 0.07)');
+    beam.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = beam;
+    ctx.fillRect(0, 0, w, h);
 
-    // Floor perspective engineering grid
-    ctx.strokeStyle = 'rgba(45, 212, 191, 0.07)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < w; x += 48) {
-      ctx.beginPath();
-      ctx.moveTo(x, h * 0.42);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-    for (let y = h * 0.42; y < h; y += 44) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(w, y);
-      ctx.stroke();
-    }
+    // Distant tiered spectator stands with subtle Asian Games LED ribbon
+    ctx.fillStyle = 'rgba(12, 22, 46, 0.84)';
+    ctx.fillRect(0, h * 0.24, w, h * 0.20);
+    ctx.strokeStyle = 'rgba(45, 212, 191, 0.28)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.34);
+    ctx.lineTo(w, h * 0.34);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(251, 191, 36, 0.22)';
+    ctx.beginPath();
+    ctx.moveTo(0, h * 0.43);
+    ctx.lineTo(w, h * 0.43);
+    ctx.stroke();
+    ctx.restore();
   } else if (id === 'xianghu') {
     // Xianghu Lake Multi-Terrain Off-Road Proving Ground (湘湖跨地形测试场)
     sky.addColorStop(0, '#071628');

@@ -15,16 +15,16 @@ export interface SaveState {
   perfMode?: PerfPreference;
 }
 
-const STORAGE_KEY = 'qianjiang_robot_lab_save_v1';
+const STORAGE_KEY = 'qianjiang_robot_lab_save_v2';
 
 export const ALL_GAME_IDS: GameId[] = [
   'qiantang-parkour',
   'wulin-kungfu',
-  'longjing-hands',
-  'liangzhu-puzzle',
+  'huanglong-soccer',
+  'yunqi-arena',
   'lotus-beat',
   'feilai-climb',
-  'binjiang-factory',
+  'yunhe-pingpong',
   'xianghu-gait',
 ];
 
@@ -38,9 +38,9 @@ function createDefaultState(): SaveState {
     };
   }
   return {
-    version: 1,
+    version: 2,
     games,
-    unlockedCodex: ['qt-qdd-actuator', 'wl-wbc-balance', 'lj-visuotactile', 'lz-mrta-coop'],
+    unlockedCodex: ['qt-qdd-actuator', 'wl-wbc-balance', 'hl-holonomic-gait', 'yq-dwa-evade'],
     muted: false,
     perfMode: 'auto',
   };

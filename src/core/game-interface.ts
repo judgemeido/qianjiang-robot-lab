@@ -1,11 +1,11 @@
 export type GameId =
   | 'qiantang-parkour'
   | 'wulin-kungfu'
-  | 'longjing-hands'
-  | 'liangzhu-puzzle'
+  | 'huanglong-soccer'
+  | 'yunqi-arena'
   | 'lotus-beat'
   | 'feilai-climb'
-  | 'binjiang-factory'
+  | 'yunhe-pingpong'
   | 'xianghu-gait';
 
 export type MetricStatus = 'info' | 'nominal' | 'caution' | 'critical';
