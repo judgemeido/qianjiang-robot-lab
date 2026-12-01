@@ -13,7 +13,7 @@ export type SceneBackdropId =
   | 'westlake'
   | 'huanglong'
   | 'hubin'
-  | 'xinanjiang'
+  | 'qiantang-factory'
   | 'feilai'
   | 'yunhe-pong'
   | 'xianghu';
@@ -137,17 +137,17 @@ function paintProceduralScene(
     lakeGlow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = lakeGlow;
     ctx.fillRect(0, 0, w, h);
-  } else if (id === 'xinanjiang') {
-    // Hangzhou Chun'an Xin'anjiang Hydropower & Qiantang 500kV UHV Maintenance Vault (新安江水电站/钱塘特高压检修舱)
-    sky.addColorStop(0, '#060c18');
-    sky.addColorStop(0.45, '#0c182c');
-    sky.addColorStop(0.85, '#0a1422');
-    sky.addColorStop(1, '#050a14');
+  } else if (id === 'qiantang-factory') {
+    // Hangzhou Qiantang New Area 800V EV Battery Thermal-Runaway Disassembly Blast Bay (钱塘新能源800V电池防爆拆解车间)
+    sky.addColorStop(0, '#070c16');
+    sky.addColorStop(0.46, '#101829');
+    sky.addColorStop(0.84, '#0c1321');
+    sky.addColorStop(1, '#060a12');
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle brushed steel wall bays & structural turbine arch ribs
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    // Armored blast-bay ribbed wall grid
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.075)';
     ctx.lineWidth = 1.5;
     const stepX = Math.max(64, Math.round(w / 14));
     for (let x = stepX; x < w; x += stepX) {
@@ -164,34 +164,29 @@ function paintProceduralScene(
       ctx.stroke();
     }
 
-    // Turbine bay warm amber industrial wash on left + 500kV high-voltage cyan/magenta glow on right
-    const turbineGlow = ctx.createRadialGradient(w * 0.14, h * 0.56, 18, w * 0.14, h * 0.56, w * 0.36);
-    turbineGlow.addColorStop(0, 'rgba(245, 158, 11, 0.14)');
-    turbineGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = turbineGlow;
+    // Bottom-left frosty LN2 quench glow + Right thermal 800V amber-crimson glow
+    const cryoGlow = ctx.createRadialGradient(w * 0.24, h * 0.78, 18, w * 0.24, h * 0.78, w * 0.34);
+    cryoGlow.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+    cryoGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = cryoGlow;
     ctx.fillRect(0, 0, w, h);
 
-    const uhvGlow = ctx.createRadialGradient(w * 0.62, h * 0.38, 22, w * 0.62, h * 0.38, w * 0.42);
-    uhvGlow.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
-    uhvGlow.addColorStop(0.55, 'rgba(244, 114, 182, 0.07)');
-    uhvGlow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = uhvGlow;
+    const thermalGlow = ctx.createRadialGradient(w * 0.66, h * 0.44, 24, w * 0.66, h * 0.44, w * 0.38);
+    thermalGlow.addColorStop(0, 'rgba(249, 115, 22, 0.16)');
+    thermalGlow.addColorStop(0.55, 'rgba(244, 114, 182, 0.06)');
+    thermalGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = thermalGlow;
     ctx.fillRect(0, 0, w, h);
 
-    // Subtle giant Xin'anjiang generator stator ring silhouette behind the vault
-    ctx.save();
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.09)';
-    ctx.lineWidth = 3;
+    // Subtle overhead robotic gantry steel beam silhouette
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.fillRect(0, 0, w, h * 0.14);
+    ctx.strokeStyle = 'rgba(249, 115, 22, 0.18)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.arc(w * 0.44, h * 0.52, Math.min(w, h) * 0.36, 0, Math.PI * 2);
+    ctx.moveTo(0, h * 0.14);
+    ctx.lineTo(w, h * 0.14);
     ctx.stroke();
-    ctx.setLineDash([12, 10]);
-    ctx.strokeStyle = 'rgba(244, 114, 182, 0.09)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.arc(w * 0.44, h * 0.52, Math.min(w, h) * 0.28, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
   } else if (id === 'feilai') {
     // Lingyin Feilai Peak / Baoshi Hill Danxia Limestone Cliff (灵隐飞来峰 / 宝石山)
     sky.addColorStop(0, '#071422');

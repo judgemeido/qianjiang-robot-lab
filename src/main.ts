@@ -294,7 +294,7 @@ class QianjiangRobotLabApp {
     const k = e.key.toLowerCase();
     if (k === 'm') {
       this.toggleMute();
-    } else if (k === 'f' && this.activeGameModule?.meta.id !== 'xinanjiang-manip') {
+    } else if (k === 'f' && this.activeGameModule?.meta.id !== 'qiantang-battery') {
       this.toggleFullscreen();
     } else if (k === 'v' && this.activeHud && this.activeGameInstance) {
       this.audio.playSwitch();
