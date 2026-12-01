@@ -3,7 +3,7 @@ export type GameId =
   | 'wulin-kungfu'
   | 'huanglong-soccer'
   | 'hubin-guidedog'
-  | 'lotus-beat'
+  | 'xinanjiang-manip'
   | 'feilai-climb'
   | 'yunhe-pingpong'
   | 'xianghu-gait';

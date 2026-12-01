@@ -13,7 +13,7 @@ export type SceneBackdropId =
   | 'westlake'
   | 'huanglong'
   | 'hubin'
-  | 'lotus-stage'
+  | 'xinanjiang'
   | 'feilai'
   | 'yunhe-pong'
   | 'xianghu';
@@ -47,10 +47,7 @@ export function preloadHangzhouAssets(): void {
         // Invalidate baked backdrops that depend on this photo so next frame upgrades seamlessly
         if (id === 'qiantang' || id === 'westlake') {
           for (const key of Array.from(bakedBackdropCache.keys())) {
-            if (
-              key.startsWith(`${id}_`) ||
-              (id === 'qiantang' && key.startsWith('lotus-stage_'))
-            ) {
+            if (key.startsWith(`${id}_`)) {
               bakedBackdropCache.delete(key);
             }
           }
@@ -140,6 +137,61 @@ function paintProceduralScene(
     lakeGlow.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = lakeGlow;
     ctx.fillRect(0, 0, w, h);
+  } else if (id === 'xinanjiang') {
+    // Hangzhou Chun'an Xin'anjiang Hydropower & Qiantang 500kV UHV Maintenance Vault (新安江水电站/钱塘特高压检修舱)
+    sky.addColorStop(0, '#060c18');
+    sky.addColorStop(0.45, '#0c182c');
+    sky.addColorStop(0.85, '#0a1422');
+    sky.addColorStop(1, '#050a14');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle brushed steel wall bays & structural turbine arch ribs
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.08)';
+    ctx.lineWidth = 1.5;
+    const stepX = Math.max(64, Math.round(w / 14));
+    for (let x = stepX; x < w; x += stepX) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    const stepY = Math.max(56, Math.round(h / 9));
+    for (let y = stepY; y < h; y += stepY) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    // Turbine bay warm amber industrial wash on left + 500kV high-voltage cyan/magenta glow on right
+    const turbineGlow = ctx.createRadialGradient(w * 0.14, h * 0.56, 18, w * 0.14, h * 0.56, w * 0.36);
+    turbineGlow.addColorStop(0, 'rgba(245, 158, 11, 0.14)');
+    turbineGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = turbineGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    const uhvGlow = ctx.createRadialGradient(w * 0.62, h * 0.38, 22, w * 0.62, h * 0.38, w * 0.42);
+    uhvGlow.addColorStop(0, 'rgba(56, 189, 248, 0.16)');
+    uhvGlow.addColorStop(0.55, 'rgba(244, 114, 182, 0.07)');
+    uhvGlow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = uhvGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle giant Xin'anjiang generator stator ring silhouette behind the vault
+    ctx.save();
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.09)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(w * 0.44, h * 0.52, Math.min(w, h) * 0.36, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([12, 10]);
+    ctx.strokeStyle = 'rgba(244, 114, 182, 0.09)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(w * 0.44, h * 0.52, Math.min(w, h) * 0.28, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   } else if (id === 'feilai') {
     // Lingyin Feilai Peak / Baoshi Hill Danxia Limestone Cliff (灵隐飞来峰 / 宝石山)
     sky.addColorStop(0, '#071422');
@@ -274,7 +326,7 @@ export function drawBakedSceneBackdrop(
   if (targetW <= 0 || targetH <= 0) return;
 
   const photoId: PhotoAssetId | null =
-    id === 'qiantang' || id === 'lotus-stage'
+    id === 'qiantang'
       ? 'qiantang'
       : id === 'westlake'
       ? 'westlake'
@@ -297,15 +349,6 @@ export function drawBakedSceneBackdrop(
     if (hasPhoto && photoId) {
       const img = photoCache.get(photoId)!;
       drawCoverImage(bctx, img, targetW, targetH);
-      if (id === 'lotus-stage') {
-        // Add subtle stage spotlight rays over the Big Lotus stadium backdrop
-        const rays = bctx.createLinearGradient(0, 0, 0, targetH);
-        rays.addColorStop(0, 'rgba(45, 212, 191, 0.14)');
-        rays.addColorStop(0.55, 'rgba(10, 18, 36, 0.35)');
-        rays.addColorStop(1, 'rgba(4, 8, 18, 0.88)');
-        bctx.fillStyle = rays;
-        bctx.fillRect(0, 0, targetW, targetH);
-      }
     } else {
       paintProceduralScene(bctx, id, targetW, targetH);
     }

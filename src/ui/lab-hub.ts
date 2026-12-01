@@ -16,7 +16,7 @@ interface HubCallout {
 
 const ROBOT_CALLOUTS: Record<GameId, HubCallout> = {
   'wulin-kungfu': { mx: -82, my: -66, cx: -240, cy: -168 },
-  'lotus-beat': { mx: -66, my: -124, cx: -252, cy: -56 },
+  'xinanjiang-manip': { mx: -66, my: -124, cx: -252, cy: -56 },
   'hubin-guidedog': { mx: -124, my: 8, cx: -252, cy: 58 },
   'yunhe-pingpong': { mx: -26, my: -4, cx: -222, cy: 170 },
   'qiantang-parkour': { mx: 94, my: 56, cx: 238, cy: -168 },

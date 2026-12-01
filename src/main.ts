@@ -294,14 +294,14 @@ class QianjiangRobotLabApp {
     const k = e.key.toLowerCase();
     if (k === 'm') {
       this.toggleMute();
-    } else if (k === 'f' && this.activeGameModule?.meta.id !== 'lotus-beat') {
+    } else if (k === 'f' && this.activeGameModule?.meta.id !== 'xinanjiang-manip') {
       this.toggleFullscreen();
     } else if (k === 'v' && this.activeHud && this.activeGameInstance) {
       this.audio.playSwitch();
       const next = !this.activeHud.isPhysicsOverlayEnabled();
       this.activeHud.setPhysicsOverlayEnabled(next);
       this.activeGameInstance.setPhysicsOverlay?.(next);
-    } else if (k === 'k' && this.activeHud && this.activeGameModule?.meta.id !== 'wulin-kungfu' && this.activeGameModule?.meta.id !== 'lotus-beat') {
+    } else if (k === 'k' && this.activeHud && this.activeGameModule?.meta.id !== 'wulin-kungfu') {
       this.audio.playSwitch();
       this.activeHud.toggleScienceCard();
     } else if (k === 'r' && this.activeGameInstance) {
