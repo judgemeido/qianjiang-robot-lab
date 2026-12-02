@@ -14,6 +14,11 @@ import type {
   ScienceComparison,
 } from '../../core/game-interface';
 import { drawAdditiveGlow } from '../../core/materials';
+import {
+  drawActuatorDrum,
+  drawHumanoidTorsoSprite,
+  drawMechaLink,
+} from '../../core/mecha-sprites';
 import { getTargetFrameIntervalMs, reportRenderCostMs } from '../../core/perf-profile';
 import { solveTwoBoneIK } from '../../core/robot-models';
 
@@ -891,35 +896,45 @@ export const yunhePingpongGame: GameModule = {
       ctx.save();
       ctx.translate(aiBase.sx, aiBase.sy);
       ctx.scale(aiScale, aiScale);
-      // Torso
-      ctx.fillStyle = '#293548';
-      ctx.strokeStyle = aiStallTimer > 0 ? '#fde047' : '#fb7185';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.roundRect(-25, -108, 50, 58, 12);
-      ctx.fill();
-      ctx.stroke();
-      // Head + Stereo Visor
-      ctx.fillStyle = '#0f172a';
-      ctx.beginPath();
-      ctx.arc(0, -128, 16, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      // Articulated Right 7-DOF Arm reaching toward ball
+      // Sculpted 2.5D Pearl-Titanium Opponent Humanoid Chassis & Obsidian Visor!
+      ctx.save();
+      ctx.translate(0, -40);
+      ctx.scale(1.45, 1.45);
+      drawHumanoidTorsoSprite(ctx, aiStallTimer > 0 ? '#fde047' : '#fb7185', '#dbeafe', '#1e293b');
+      ctx.restore();
+
+      // Articulated Right 7-DOF Volumetric Robotic Arm reaching toward ball
       const armReachX = clamp((ball.x - aiX) * 65, -44, 46);
       const aiIk = solveTwoBoneIK(22, -92, armReachX, -76, 32, 32, aiStallTimer > 0 ? -1 : 1);
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 7;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(22, -92);
-      ctx.lineTo(aiIk.knee.x, aiIk.knee.y);
-      ctx.lineTo(aiIk.foot.x, aiIk.foot.y);
-      ctx.stroke();
+      drawMechaLink(
+        ctx,
+        22,
+        -92,
+        aiIk.knee.x,
+        aiIk.knee.y,
+        5.8,
+        aiStallTimer > 0 ? 'heavy-orange' : 'titanium-front',
+        aiStallTimer > 0 ? '#fde047' : '#fb7185'
+      );
+      drawMechaLink(
+        ctx,
+        aiIk.knee.x,
+        aiIk.knee.y,
+        aiIk.foot.x,
+        aiIk.foot.y,
+        4.8,
+        'heavy-rose',
+        aiStallTimer > 0 ? '#fde047' : '#fb7185'
+      );
+      drawActuatorDrum(ctx, 22, -92, 6.2, '#fb7185', false);
+      drawActuatorDrum(ctx, aiIk.knee.x, aiIk.knee.y, 5.4, aiStallTimer > 0 ? '#fde047' : '#fb7185', false);
       ctx.fillStyle = aiStallTimer > 0 ? '#fde047' : '#fb7185';
+      ctx.strokeStyle = '#fff1f2';
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(aiIk.foot.x, aiIk.foot.y - 6, 13, 16, aiSwingTimer > 0 ? 0.5 : 0.15, 0, Math.PI * 2);
       ctx.fill();
+      ctx.stroke();
       if (aiStallTimer > 0) {
         ctx.fillStyle = '#fde047';
         ctx.font = '800 13px "Microsoft YaHei UI", sans-serif';
@@ -1145,30 +1160,29 @@ export const yunhePingpongGame: GameModule = {
       const shoulderPos = project3D(0.85, -0.35, -0.35, w, h);
       const armIk = solveTwoBoneIK(shoulderPos.sx, shoulderPos.sy, padPos.sx, padPos.sy + 26, 170, 155, 1);
 
-      // Articulated Carbon Arm Links
-      ctx.lineCap = 'round';
-      ctx.strokeStyle = '#334155';
-      ctx.lineWidth = 16;
-      ctx.beginPath();
-      ctx.moveTo(shoulderPos.sx, shoulderPos.sy);
-      ctx.lineTo(armIk.knee.x, armIk.knee.y);
-      ctx.stroke();
-      ctx.strokeStyle = '#64748b';
-      ctx.lineWidth = 12;
-      ctx.beginPath();
-      ctx.moveTo(armIk.knee.x, armIk.knee.y);
-      ctx.lineTo(padPos.sx, padPos.sy + 26);
-      ctx.stroke();
-      // Glowing Elbow & Wrist QDD Actuator Rings
-      for (const j of [armIk.knee, { x: padPos.sx, y: padPos.sy + 26 }]) {
-        ctx.fillStyle = '#091426';
-        ctx.beginPath();
-        ctx.arc(j.x, j.y, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = PITCH_INFO[wristPreset].color;
-        ctx.lineWidth = 2.4;
-        ctx.stroke();
-      }
+      // Volumetric 2.5D Carbon-Titanium 7-DOF Robotic Arm Links & Harmonic Actuators
+      drawMechaLink(
+        ctx,
+        shoulderPos.sx,
+        shoulderPos.sy,
+        armIk.knee.x,
+        armIk.knee.y,
+        11.5,
+        'heavy-cyan',
+        PITCH_INFO[wristPreset].color
+      );
+      drawMechaLink(
+        ctx,
+        armIk.knee.x,
+        armIk.knee.y,
+        padPos.sx,
+        padPos.sy + 26,
+        9.0,
+        'titanium-front',
+        PITCH_INFO[wristPreset].color
+      );
+      drawActuatorDrum(ctx, armIk.knee.x, armIk.knee.y, 12.5, PITCH_INFO[wristPreset].color, false);
+      drawActuatorDrum(ctx, padPos.sx, padPos.sy + 26, 10.5, PITCH_INFO[wristPreset].color, false);
 
       // Translucent Carbon Paddle visibly angled by Wrist Pitch Preset (-20° / 0° / +24°)!
       const padR = clamp(0.165 * padPos.scale, 28, 50);

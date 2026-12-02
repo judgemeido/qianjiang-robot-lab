@@ -18,12 +18,14 @@ export type SceneBackdropId =
   | 'yunhe-pong'
   | 'xianghu';
 
-type PhotoAssetId = 'qiantang' | 'westlake' | 'hero-duo';
+type PhotoAssetId = 'qiantang' | 'westlake' | 'hero-duo' | 'factory-800v' | 'hubin-street';
 
 const PHOTO_PATHS: Record<PhotoAssetId, string> = {
   qiantang: './assets/hangzhou-qiantang.jpg',
   westlake: './assets/hangzhou-westlake.jpg',
   'hero-duo': './assets/robot-duo-hero.jpg',
+  'factory-800v': './assets/hangzhou-factory-800v.jpg',
+  'hubin-street': './assets/hangzhou-hubin-street.jpg',
 };
 
 const photoCache = new Map<PhotoAssetId, HTMLImageElement>();
@@ -45,9 +47,15 @@ export function preloadHangzhouAssets(): void {
       if (img.naturalWidth > 0) {
         photoLoaded.add(id);
         // Invalidate baked backdrops that depend on this photo so next frame upgrades seamlessly
-        if (id === 'qiantang' || id === 'westlake') {
+        if (id !== 'hero-duo') {
+          const prefix =
+            id === 'factory-800v'
+              ? 'qiantang-factory_'
+              : id === 'hubin-street'
+              ? 'hubin_'
+              : `${id}_`;
           for (const key of Array.from(bakedBackdropCache.keys())) {
-            if (key.startsWith(`${id}_`)) {
+            if (key.startsWith(prefix)) {
               bakedBackdropCache.delete(key);
             }
           }
@@ -325,6 +333,10 @@ export function drawBakedSceneBackdrop(
       ? 'qiantang'
       : id === 'westlake'
       ? 'westlake'
+      : id === 'qiantang-factory'
+      ? 'factory-800v'
+      : id === 'hubin'
+      ? 'hubin-street'
       : null;
 
   const hasPhoto = Boolean(photoId && photoLoaded.has(photoId));

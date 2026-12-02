@@ -16,6 +16,7 @@ import type {
   ScienceComparison,
 } from '../../core/game-interface';
 import { drawAdditiveGlow } from '../../core/materials';
+import { drawMechaPaw, drawQuadrupedTopChassisSprite } from '../../core/mecha-sprites';
 import { getTargetFrameIntervalMs, reportRenderCostMs } from '../../core/perf-profile';
 
 type Role = 'player' | 'keeper' | 'striker' | 'defender';
@@ -812,35 +813,30 @@ export const huanglongSoccerGame: GameModule = {
         drawAdditiveGlow(ctx, -12, 0, 34, '45, 212, 191', 0.6);
       }
 
-      // 4 animated striding quadruped paws
+      // 4 animated striding volumetric quadruped paws
       const s1 = Math.sin(d.gaitPhase) * 7;
       const s2 = -s1;
-      ctx.fillStyle = '#cbd5e1';
       for (const [lx, ly] of [
         [12 + s1, -15],
         [12 + s2, 15],
         [-12 + s2, -15],
         [-12 + s1, 15],
       ]) {
-        ctx.beginPath();
-        ctx.arc(lx, ly, 4.2, 0, Math.PI * 2);
-        ctx.fill();
+        drawMechaPaw(ctx, lx, ly, 4.4, false, primary);
       }
 
-      // Sleek industrial robot dog chassis
-      ctx.fillStyle = dark;
-      ctx.strokeStyle = primary;
-      ctx.lineWidth = d.role === 'player' ? 2.6 : 2;
-      ctx.beginPath();
-      ctx.roundRect(-18, -13, 36, 26, 9);
-      ctx.fill();
-      ctx.stroke();
+      // Pre-baked 2x volumetric industrial robot dog chassis (head rotated to face +X)
+      ctx.save();
+      ctx.rotate(Math.PI * 0.5);
+      ctx.scale(0.56, 0.56);
+      drawQuadrupedTopChassisSprite(ctx, primary, dark, d.role === 'player' ? '#fde047' : primary);
+      ctx.restore();
 
       // Front QDD kicker bumper arc
       ctx.strokeStyle = d.role === 'player' ? '#fde047' : primary;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(14, 0, 11, -0.75, 0.75);
+      ctx.arc(15, 0, 11, -0.75, 0.75);
       ctx.stroke();
 
       // Jersey number

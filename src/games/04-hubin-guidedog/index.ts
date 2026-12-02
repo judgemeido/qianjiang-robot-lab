@@ -16,6 +16,7 @@ import type {
   ScienceComparison,
 } from '../../core/game-interface';
 import { drawAdditiveGlow } from '../../core/materials';
+import { drawMechaPaw, drawQuadrupedTopChassisSprite } from '../../core/mecha-sprites';
 import { getTargetFrameIntervalMs, reportRenderCostMs } from '../../core/perf-profile';
 
 interface Crosswalk {
@@ -1019,33 +1020,21 @@ export const hubinGuidedogGame: GameModule = {
       ctx.textAlign = 'center';
       ctx.fillText('视障市民', hp.sx, hp.sy + 26);
 
-      // AI Quadruped Electronic Guide Dog (Top-Down articulated 4-leg stride!)
+      // AI Quadruped Electronic Guide Dog (Pre-baked 2x Volumetric 2.5D Chassis + Articulated Paws!)
       ctx.save();
       ctx.translate(dp.sx, dp.sy);
       const stride = sitting ? 0 : Math.sin(dogGait) * 6;
-      ctx.fillStyle = '#cbd5e1';
+      const dogAccent = sitting ? '#34d399' : '#a78bfa';
       for (const [lx, ly] of [
-        [-13, -10 + stride],
-        [13, -10 - stride],
-        [-13, 10 - stride],
-        [13, 10 + stride],
+        [-14, -10 + stride],
+        [14, -10 - stride],
+        [-14, 10 - stride],
+        [14, 10 + stride],
       ]) {
-        ctx.beginPath();
-        ctx.arc(lx, ly, 4, 0, Math.PI * 2);
-        ctx.fill();
+        drawMechaPaw(ctx, lx, ly, 4.2, false, dogAccent);
       }
-      ctx.fillStyle = '#132638';
-      ctx.strokeStyle = sitting ? '#34d399' : '#a78bfa';
-      ctx.lineWidth = 2.4;
-      ctx.beginPath();
-      ctx.roundRect(-12, -18, 24, 36, 9);
-      ctx.fill();
-      ctx.stroke();
-      // Top stereo-vision + LiDAR dome
-      ctx.fillStyle = '#fbbf24';
-      ctx.beginPath();
-      ctx.arc(0, -10, 5.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.scale(0.62, 0.62);
+      drawQuadrupedTopChassisSprite(ctx, dogAccent, '#17273b', '#fbbf24');
       ctx.restore();
 
       // Physics X-Ray Overlay (V): Live Admittance Force Vector + Sensor Readout Pill!

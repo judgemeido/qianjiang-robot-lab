@@ -15,7 +15,13 @@ import type {
   MetricStatus,
   ScienceComparison,
 } from '../../core/game-interface';
-import { drawAdditiveGlow, getHazardPattern } from '../../core/materials';
+import { drawAdditiveGlow } from '../../core/materials';
+import {
+  drawActuatorDrum,
+  drawBatteryCellSprite,
+  drawBusbarPlateSprite,
+  drawMechaLink,
+} from '../../core/mecha-sprites';
 import { getTargetFrameIntervalMs, reportRenderCostMs } from '../../core/perf-profile';
 import { solveTwoBoneIK, type Vec2 } from '../../core/robot-models';
 
@@ -1553,83 +1559,29 @@ export const qiantangBatteryGame: GameModule = {
         return;
       }
 
-      // ---- PHYSICAL 6-DOF INDUSTRIAL DISASSEMBLY ROBOTIC ARM ----
-      ctx.strokeStyle = 'rgba(2, 6, 15, 0.55)';
-      ctx.lineWidth = 24;
-      ctx.beginPath();
-      ctx.moveTo(BASE_X, BASE_Y + 5);
-      ctx.lineTo(elbow.x, elbow.y + 5);
-      ctx.stroke();
+      // ---- PHYSICAL 6-DOF VOLUMETRIC 2.5D INDUSTRIAL DISASSEMBLY ROBOTIC ARM ----
+      drawMechaLink(
+        ctx,
+        BASE_X,
+        BASE_Y,
+        elbow.x,
+        elbow.y,
+        14.5,
+        activeArcs.length > 0 ? 'heavy-rose' : 'heavy-orange'
+      );
+      drawMechaLink(
+        ctx,
+        elbow.x,
+        elbow.y,
+        wrist.x,
+        wrist.y,
+        10.5,
+        complianceOn ? 'heavy-emerald' : 'heavy-cyan'
+      );
 
-      // Upper Arm heavy carbon-titanium beam
-      ctx.strokeStyle = '#1e2c40';
-      ctx.lineWidth = 20;
-      ctx.beginPath();
-      ctx.moveTo(BASE_X, BASE_Y);
-      ctx.lineTo(elbow.x, elbow.y);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#475f7e';
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.moveTo(BASE_X, BASE_Y);
-      ctx.lineTo(elbow.x, elbow.y);
-      ctx.stroke();
-
-      ctx.strokeStyle = activeArcs.length > 0 ? '#fb7185' : '#f97316';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.moveTo(BASE_X, BASE_Y);
-      ctx.lineTo(elbow.x, elbow.y);
-      ctx.stroke();
-
-      // Forearm precision servo beam
-      ctx.strokeStyle = '#253954';
-      ctx.lineWidth = 15;
-      ctx.beginPath();
-      ctx.moveTo(elbow.x, elbow.y);
-      ctx.lineTo(wrist.x, wrist.y);
-      ctx.stroke();
-
-      ctx.strokeStyle = '#cbd5e1';
-      ctx.lineWidth = 6.5;
-      ctx.beginPath();
-      ctx.moveTo(elbow.x, elbow.y);
-      ctx.lineTo(wrist.x, wrist.y);
-      ctx.stroke();
-
-      ctx.strokeStyle = complianceOn ? '#34d399' : '#38bdf8';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      ctx.moveTo(elbow.x, elbow.y);
-      ctx.lineTo(wrist.x, wrist.y);
-      ctx.stroke();
-
-      // Shoulder QDD actuator drum
-      ctx.fillStyle = '#0d1726';
-      ctx.strokeStyle = '#f97316';
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.arc(BASE_X, BASE_Y, 22, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#e2e8f0';
-      ctx.beginPath();
-      ctx.arc(BASE_X, BASE_Y, 7, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Elbow actuator drum
-      ctx.fillStyle = '#0c1625';
-      ctx.strokeStyle = execBendDir === -1 ? '#38bdf8' : '#fbbf24';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath();
-      ctx.arc(elbow.x, elbow.y, 14, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = execBendDir === -1 ? '#38bdf8' : '#fbbf24';
-      ctx.beginPath();
-      ctx.arc(elbow.x, elbow.y, 4.5, 0, Math.PI * 2);
-      ctx.fill();
+      // Machined 6-bolt QDD Planetary Shoulder & Elbow Harmonic Drums!
+      drawActuatorDrum(ctx, BASE_X, BASE_Y, 21, activeArcs.length > 0 ? '#fb7185' : '#f97316', false);
+      drawActuatorDrum(ctx, elbow.x, elbow.y, 14.5, execBendDir === -1 ? '#38bdf8' : '#fbbf24', false);
 
       // ---- 6-Axis F/T Sensor Collar + Gripper + Held Battery Cell ----
       ctx.save();
@@ -1651,58 +1603,48 @@ export const qiantangBatteryGame: GameModule = {
         ctx.stroke();
       }
 
-      ctx.fillStyle = '#0f1c2e';
+      // Sculpted 6-axis F/T wrist actuator collar
+      ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = isJammed ? '#fb7185' : complianceOn ? '#34d399' : '#38bdf8';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.roundRect(-10, -11, 20, 22, 6);
+      ctx.roundRect(-11, -12, 22, 24, 6);
       ctx.fill();
       ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(-8, -9, 16, 3);
 
+      // Machined parallel-jaw industrial pneumatic fingers
       const clampedClosed = payload !== null || extractingBayIdx >= 0;
       const jawSpread = clampedClosed ? CORE_HALF_W + 2.4 : 15;
-      ctx.strokeStyle = '#e2e8f0';
-      ctx.lineWidth = 4.2;
+      ctx.strokeStyle = '#cbd5e1';
+      ctx.lineWidth = 4.6;
       ctx.beginPath();
       ctx.moveTo(9, -8);
       ctx.lineTo(16, -jawSpread);
-      ctx.lineTo(28, -jawSpread);
+      ctx.lineTo(29, -jawSpread);
       ctx.moveTo(9, 8);
       ctx.lineTo(16, jawSpread);
-      ctx.lineTo(28, jawSpread);
+      ctx.lineTo(29, jawSpread);
+      ctx.stroke();
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = 1.6;
       ctx.stroke();
 
       if (payload) {
         const isHot = payload.kind === 'hot';
-        const grad = ctx.createLinearGradient(6, -CORE_HALF_W, 6, CORE_HALF_W);
         if (isHot) {
-          grad.addColorStop(0, '#fecaca');
-          grad.addColorStop(0.5, '#ef4444');
-          grad.addColorStop(1, '#7f1d1d');
-          drawAdditiveGlow(ctx, CORE_LEN * 0.5, 0, 32, '239, 68, 68', 0.55);
-        } else {
-          grad.addColorStop(0, '#bbf7d0');
-          grad.addColorStop(0.5, '#10b981');
-          grad.addColorStop(1, '#064e3b');
+          drawAdditiveGlow(ctx, CORE_LEN * 0.5, 0, 34, '239, 68, 68', 0.58);
         }
-        ctx.fillStyle = grad;
-        ctx.strokeStyle = isJammed ? '#fb7185' : isHot ? '#fbbf24' : complianceGuided ? '#6ee7b7' : '#34d399';
-        ctx.lineWidth = isJammed ? 2.6 : 1.8;
-        ctx.beginPath();
-        ctx.moveTo(8, -CORE_HALF_W);
-        ctx.lineTo(CORE_LEN - 8, -CORE_HALF_W);
-        ctx.lineTo(CORE_LEN, -CORE_HALF_W + 4);
-        ctx.lineTo(CORE_LEN, CORE_HALF_W - 4);
-        ctx.lineTo(CORE_LEN - 8, CORE_HALF_W);
-        ctx.lineTo(8, CORE_HALF_W);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // Battery cell metallic contact bands
-        ctx.fillStyle = isHot ? '#fde047' : '#e2e8f0';
-        ctx.fillRect(18, -CORE_HALF_W + 1.5, 6, CORE_HALF_W * 2 - 3);
-        ctx.fillRect(34, -CORE_HALF_W + 1.5, 6, CORE_HALF_W * 2 - 3);
+        drawBatteryCellSprite(
+          ctx,
+          8,
+          0,
+          CORE_LEN - 8,
+          CORE_HALF_W,
+          isHot ? (payload.temp >= 135 ? 'hot-red' : 'hot-amber') : 'fresh-emerald',
+          false
+        );
 
         if (isJammed) {
           drawAdditiveGlow(ctx, CORE_LEN - 4, 0, 26, '251, 113, 133', 0.72);
@@ -1720,7 +1662,6 @@ export const qiantangBatteryGame: GameModule = {
           }
         }
       } else if (isJammed && jamMode === 'extract') {
-        // Extraction shear arrows right on the clamped jaws!
         drawAdditiveGlow(ctx, 20, 0, 26, '251, 113, 133', 0.74);
         ctx.strokeStyle = '#fb7185';
         ctx.lineWidth = 2.6;
@@ -1871,17 +1812,8 @@ export const qiantangBatteryGame: GameModule = {
       if (feederWant) {
         drawAdditiveGlow(ctx, FEEDER_X, FEEDER_Y, feederNear ? 42 : 26, '52, 211, 153', 0.44);
       }
-      // Fresh green cell icon inside feeder
-      ctx.fillStyle = '#10b981';
-      ctx.strokeStyle = '#6ee7b7';
-      ctx.lineWidth = 1.4;
-      ctx.beginPath();
-      ctx.roundRect(FEEDER_X - 22, FEEDER_Y - 9, 44, 18, 4);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#e2e8f0';
-      ctx.fillRect(FEEDER_X - 9, FEEDER_Y - 8, 5, 16);
-      ctx.fillRect(FEEDER_X + 6, FEEDER_Y - 8, 5, 16);
+      // Fresh green volumetric 2.5D cell inside feeder
+      drawBatteryCellSprite(ctx, FEEDER_X - 24, FEEDER_Y, 48, 9.5, 'fresh-emerald', false);
 
       ctx.font = '700 10px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
@@ -1940,33 +1872,14 @@ export const qiantangBatteryGame: GameModule = {
       ctx.restore();
 
       // ---- 5. 800V Orange High-Voltage Busbars & L2/L3 Sliding Blast Shutter ----
-      const hazardPat = getHazardPattern(ctx);
       const drawBusbar = (b: BusbarRect, isShutter = false) => {
         ctx.save();
-        ctx.fillStyle = isShutter ? 'rgba(251, 191, 36, 0.11)' : 'rgba(249, 115, 22, 0.14)';
+        ctx.fillStyle = isShutter ? 'rgba(251, 191, 36, 0.09)' : 'rgba(249, 115, 22, 0.12)';
         ctx.beginPath();
-        ctx.roundRect(b.x - 6, b.y - 6, b.w + 12, b.h + 12, 8);
+        ctx.roundRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10, 8);
         ctx.fill();
 
-        ctx.fillStyle = hazardPat ?? '#2d1a10';
-        ctx.strokeStyle = isShutter ? '#fbbf24' : '#f97316';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.roundRect(b.x, b.y, b.w, b.h, 6);
-        ctx.fill();
-        ctx.stroke();
-
-        ctx.fillStyle = 'rgba(12, 16, 26, 0.80)';
-        ctx.fillRect(b.x + 5, b.y + b.h * 0.5 - 9, b.w - 10, 18);
-        ctx.fillStyle = isShutter ? '#fde68a' : '#fdba74';
-        ctx.font = '700 10px "JetBrains Mono", monospace';
-        ctx.textAlign = 'center';
-        if (b.w >= 54) {
-          ctx.fillText(`⚡ ${b.label}`, b.x + b.w * 0.5, b.y + b.h * 0.5 + 3.5);
-        } else {
-          ctx.fillText('闸', b.x + b.w * 0.5, b.y + b.h * 0.5 + 3.5);
-        }
-        ctx.textAlign = 'left';
+        drawBusbarPlateSprite(ctx, b.x, b.y, b.w, b.h, isShutter, b.label);
 
         if (!isShutter && Math.sin(simTime * 10 + b.y) > 0.78) {
           drawElectricArc(
@@ -1975,7 +1888,7 @@ export const qiantangBatteryGame: GameModule = {
             b.y + b.h * 0.5,
             b.x + b.w - 12,
             b.y + b.h * 0.5,
-            'rgba(251, 146, 60, 0.6)',
+            'rgba(251, 146, 60, 0.65)',
             5,
             4
           );
@@ -2136,33 +2049,28 @@ export const qiantangBatteryGame: GameModule = {
         ctx.fillStyle = isHealthy ? '#064e3b' : '#050b14';
         ctx.fillRect(0, -12, b.depth + 12, 24);
 
-        // Render cell seated inside bay!
+        // Render volumetric 2.5D cell seated inside bay!
         if (isHot) {
           const slideX = -b.extractProgress * b.depth;
-          const cellGrad = ctx.createLinearGradient(slideX, -CORE_HALF_W, slideX, CORE_HALF_W);
-          cellGrad.addColorStop(0, '#fed7aa');
-          cellGrad.addColorStop(0.5, tempToColor(b.temp));
-          cellGrad.addColorStop(1, '#7f1d1d');
-          ctx.fillStyle = cellGrad;
-          ctx.strokeStyle = isExtractingThis ? '#fde047' : '#fb923c';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.roundRect(slideX - 10, -CORE_HALF_W, CORE_LEN + 10, CORE_HALF_W * 2, 4);
-          ctx.fill();
-          ctx.stroke();
-
-          // Protruding grab handle tab at mouth (-14px)
-          ctx.fillStyle = '#fde047';
-          ctx.fillRect(slideX - 15, -6, 6, 12);
-          ctx.fillStyle = '#1e293b';
-          ctx.fillRect(slideX + 12, -CORE_HALF_W + 2, 5, CORE_HALF_W * 2 - 4);
-          ctx.fillRect(slideX + 28, -CORE_HALF_W + 2, 5, CORE_HALF_W * 2 - 4);
+          drawBatteryCellSprite(
+            ctx,
+            slideX - 2,
+            0,
+            CORE_LEN + 6,
+            CORE_HALF_W,
+            b.temp >= 135 ? 'hot-red' : 'hot-amber',
+            true
+          );
         } else if (isHealthy) {
-          ctx.fillStyle = b.state === 'bystander' && b.temp > 65 ? '#f59e0b' : '#10b981';
-          ctx.fillRect(4, -CORE_HALF_W, CORE_LEN, CORE_HALF_W * 2);
-          ctx.fillStyle = '#a7f3d0';
-          ctx.fillRect(14, -CORE_HALF_W + 2, 6, CORE_HALF_W * 2 - 4);
-          ctx.fillRect(32, -CORE_HALF_W + 2, 6, CORE_HALF_W * 2 - 4);
+          drawBatteryCellSprite(
+            ctx,
+            4,
+            0,
+            CORE_LEN,
+            CORE_HALF_W,
+            b.state === 'bystander' && b.temp > 65 ? 'bystander-warm' : 'fresh-emerald',
+            false
+          );
           if (b.flashTimer > 0) {
             drawAdditiveGlow(ctx, b.depth * 0.5, 0, 38, '52, 211, 153', 0.55);
           }

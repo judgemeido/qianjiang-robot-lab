@@ -1,5 +1,13 @@
 import { clamp } from './canvas-utils';
 import { drawAdditiveGlow } from './materials';
+import {
+  drawActuatorDrum,
+  drawHumanoidTorsoSprite,
+  drawMechaLink,
+  drawMechaPaw,
+  drawQuadrupedChassisSprite,
+  drawQuadrupedTopChassisSprite,
+} from './mecha-sprites';
 
 /**
  * Analytic 2-Bone Inverse Kinematics & Articulated Embodied Robot Renderer Library
@@ -99,107 +107,50 @@ export function drawQuadrupedSide(
     const lift = Math.max(0, Math.cos(phase)) * liftH;
     const fx = hx + swingX;
     const fy = hipY + standH - lift;
-    // Quadruped knees bend backward (-1) in standard X-configuration or elbow-back
     const ik = solveTwoBoneIK(hx, hipY, fx, fy, l1, l2, isFront ? -1 : -1);
 
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Upper thigh (carbon titanium)
-    ctx.strokeStyle = isFar ? '#152031' : '#31425b';
-    ctx.lineWidth = isFar ? 6.5 : 8;
-    ctx.beginPath();
-    ctx.moveTo(hx, hipY);
-    ctx.lineTo(ik.knee.x, ik.knee.y);
-    ctx.stroke();
-
-    // Lower shin
-    ctx.strokeStyle = isFar ? '#1e2c42' : '#4a607f';
-    ctx.lineWidth = isFar ? 4.5 : 5.5;
-    ctx.beginPath();
-    ctx.moveTo(ik.knee.x, ik.knee.y);
-    ctx.lineTo(ik.foot.x, ik.foot.y);
-    ctx.stroke();
-
-    // Rubber foot pad
-    ctx.fillStyle = isFar ? '#0f172a' : '#e2e8f0';
-    ctx.beginPath();
-    ctx.arc(ik.foot.x, ik.foot.y, isFar ? 3.5 : 4.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Joint actuator ring
-    ctx.fillStyle = '#0a1220';
-    ctx.beginPath();
-    ctx.arc(ik.knee.x, ik.knee.y, 3.8, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = isFar ? 'rgba(45,212,191,0.35)' : accent;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
+    // Pre-baked volumetric 2.5D armored upper thigh & lower shin (zero stick lines!)
+    drawMechaLink(
+      ctx,
+      hx,
+      hipY,
+      ik.knee.x,
+      ik.knee.y,
+      isFar ? 4.4 : 5.6,
+      isFar ? 'quad-far' : 'quad-upper',
+      isFar ? undefined : accent
+    );
+    drawMechaLink(
+      ctx,
+      ik.knee.x,
+      ik.knee.y,
+      ik.foot.x,
+      ik.foot.y,
+      isFar ? 3.4 : 4.2,
+      isFar ? 'quad-far' : 'quad-lower',
+      isFar ? undefined : accent
+    );
+    drawMechaPaw(ctx, ik.foot.x, ik.foot.y, isFar ? 3.5 : 4.4, isFar, accent);
+    drawActuatorDrum(ctx, ik.knee.x, ik.knee.y, isFar ? 4.2 : 5.2, accent, isFar);
   };
 
   // Far legs first for crisp 2.5D depth
   drawLeg(hipRearX, phases[3], true, false);
   drawLeg(hipFrontX, phases[1], true, true);
 
-  // Chassis underbelly
-  ctx.fillStyle = '#0e1624';
-  ctx.beginPath();
-  ctx.roundRect(-30, -4, 62, 14, 5);
-  ctx.fill();
-
-  // Main armored carbon torso (chamfered industrial Jueying/B2 silhouette)
-  ctx.fillStyle = bodyColor;
-  ctx.strokeStyle = 'rgba(148, 214, 255, 0.42)';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.moveTo(-34, -8);
-  ctx.lineTo(-22, -16);
-  ctx.lineTo(24, -16);
-  ctx.lineTo(39, -6);
-  ctx.lineTo(36, 7);
-  ctx.lineTo(-30, 7);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Accent livery stripe (Hangzhou Cyber-Jade)
-  ctx.fillStyle = accent;
-  ctx.fillRect(-18, -11, 36, 3.2);
-
-  // Top 360° Solid-State LiDAR turret
-  ctx.fillStyle = '#111b2b';
-  ctx.strokeStyle = visorColor;
-  ctx.lineWidth = 1.3;
-  ctx.beginPath();
-  ctx.roundRect(10, -25, 16, 10, 4);
-  ctx.fill();
-  ctx.stroke();
-  const scanX = 12 + ((Math.sin(t * 6) + 1) * 0.5) * 12;
-  ctx.fillStyle = accent;
-  ctx.fillRect(scanX - 2, -22, 4, 3);
-
-  // Front depth-camera visor
-  ctx.fillStyle = visorColor;
-  ctx.beginPath();
-  ctx.roundRect(32, -7, 6, 8, 2);
-  ctx.fill();
+  // Sculpted 2x pre-baked Unitree B2 / Jueying volumetric armored quadruped chassis!
+  drawQuadrupedChassisSprite(ctx, accent, bodyColor, visorColor, t);
   if (opts.showJointGlow) {
-    drawAdditiveGlow(ctx, 36, -3, 14, '251, 191, 36', 0.45);
+    drawAdditiveGlow(ctx, 36, -3, 16, '251, 191, 36', 0.48);
   }
 
   // Near legs
   drawLeg(hipRearX, phases[2], false, false);
   drawLeg(hipFrontX, phases[0], false, true);
 
-  // Hip motor housings (QDD drums)
+  // Volumetric machined QDD hip actuator drums with 6 hex bolts!
   for (const hx of [hipRearX, hipFrontX]) {
-    ctx.fillStyle = '#0c1524';
-    ctx.beginPath();
-    ctx.arc(hx, hipY, 7.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 2;
-    ctx.stroke();
+    drawActuatorDrum(ctx, hx, hipY, 7.6, accent, false);
   }
 
   ctx.restore();
@@ -271,45 +222,38 @@ export function drawHumanoidSide(
     isLeg: boolean
   ) => {
     const ik = solveTwoBoneIK(ax, ay, tx, ty, l1, l2, bend);
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Upper segment
-    ctx.strokeStyle = isFar ? '#475569' : primary;
-    ctx.lineWidth = thick;
-    ctx.beginPath();
-    ctx.moveTo(ax, ay);
-    ctx.lineTo(ik.knee.x, ik.knee.y);
-    ctx.stroke();
-
-    // Lower segment
-    ctx.strokeStyle = isFar ? '#334155' : '#cbd5e1';
-    ctx.lineWidth = thick * 0.84;
-    ctx.beginPath();
-    ctx.moveTo(ik.knee.x, ik.knee.y);
-    ctx.lineTo(ik.foot.x, ik.foot.y);
-    ctx.stroke();
-
-    // Joint actuator ring
-    ctx.fillStyle = dark;
-    ctx.beginPath();
-    ctx.arc(ik.knee.x, ik.knee.y, thick * 0.52, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = isFar ? 'rgba(56,217,255,0.4)' : accent;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
+    const theme = isFar ? 'titanium-far' : 'titanium-front';
+    drawMechaLink(ctx, ax, ay, ik.knee.x, ik.knee.y, thick * 0.72, theme, isFar ? undefined : accent);
+    drawMechaLink(
+      ctx,
+      ik.knee.x,
+      ik.knee.y,
+      ik.foot.x,
+      ik.foot.y,
+      thick * 0.62,
+      isFar ? 'titanium-far' : 'heavy-cyan',
+      isFar ? undefined : accent
+    );
+    drawActuatorDrum(ctx, ik.knee.x, ik.knee.y, thick * 0.58, accent, isFar);
 
     if (isLeg) {
-      // Foot plate
-      ctx.fillStyle = isFar ? '#1e293b' : '#f1f5f9';
+      // Sculpted armored foot plate with specular bevel
+      ctx.fillStyle = isFar ? '#1e293b' : '#e2e8f0';
+      ctx.strokeStyle = isFar ? '#0f172a' : '#475569';
+      ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.roundRect(ik.foot.x - 6, ik.foot.y - 4, 18, 6, 3);
+      ctx.roundRect(ik.foot.x - 6, ik.foot.y - 4.5, 19, 6.5, 3);
       ctx.fill();
+      ctx.stroke();
     } else {
-      // Hand gauntlet
+      // Armored gauntlet with glowing energy emitter
+      ctx.fillStyle = dark;
+      ctx.beginPath();
+      ctx.arc(ik.foot.x, ik.foot.y, 5.2, 0, Math.PI * 2);
+      ctx.fill();
       ctx.fillStyle = pose.weaponGlow ?? accent;
       ctx.beginPath();
-      ctx.arc(ik.foot.x, ik.foot.y, 4.6, 0, Math.PI * 2);
+      ctx.arc(ik.foot.x + 1, ik.foot.y, 3.2, 0, Math.PI * 2);
       ctx.fill();
     }
   };
@@ -318,62 +262,19 @@ export function drawHumanoidSide(
   drawLimb(shoulderX, shoulderY, backHand.x, backHand.y, 20, 20, 1, 6.2, true, false);
   drawLimb(hipX, hipY, backFoot.x, backFoot.y, 29, 29, -1, 8.2, true, true);
 
-  // Torso core (carbon waist + pearl titanium chest plate)
+  // Pre-baked sculpted 2.5D Pearl-Titanium Humanoid Torso & Obsidian Visor Helmet!
   ctx.save();
   ctx.translate(hipX, hipY);
   ctx.rotate(lean);
-  // Carbon abdomen
-  ctx.fillStyle = dark;
-  ctx.beginPath();
-  ctx.roundRect(-9, -20, 18, 22, 5);
-  ctx.fill();
-  // Armored chest
-  ctx.fillStyle = primary;
-  ctx.strokeStyle = 'rgba(15, 23, 42, 0.5)';
-  ctx.lineWidth = 1.2;
-  ctx.beginPath();
-  ctx.moveTo(-12, -38);
-  ctx.lineTo(13, -38);
-  ctx.lineTo(10, -14);
-  ctx.lineTo(-10, -14);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-
-  // Glowing chest arc core
-  ctx.fillStyle = accent;
-  ctx.beginPath();
-  ctx.roundRect(-2, -31, 10, 5, 2.5);
-  ctx.fill();
-
-  // Head & curved obsidian visor (Unitree G1 style)
-  ctx.fillStyle = primary;
-  ctx.beginPath();
-  ctx.ellipse(2, -50, 9.5, 11.5, 0.08, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#070e1a';
-  ctx.beginPath();
-  ctx.ellipse(6.5, -50, 6.2, 8.2, 0.06, -Math.PI * 0.55, Math.PI * 0.55);
-  ctx.fill();
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  ctx.arc(0, -50, 4.5, Math.PI * 0.65, Math.PI * 1.35);
-  ctx.stroke();
+  drawHumanoidTorsoSprite(ctx, accent, primary, dark);
   ctx.restore();
 
   // Front leg & front arm
   drawLimb(hipX, hipY, frontFoot.x, frontFoot.y, 29, 29, -1, 8.6, false, true);
   drawLimb(shoulderX, shoulderY, frontHand.x, frontHand.y, 20, 20, 1, 6.8, false, false);
 
-  // Shoulder actuator ring
-  ctx.fillStyle = dark;
-  ctx.beginPath();
-  ctx.arc(shoulderX, shoulderY, 5.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 1.8;
-  ctx.stroke();
+  // Volumetric Shoulder QDD Actuator Drum
+  drawActuatorDrum(ctx, shoulderX, shoulderY, 5.8, accent, false);
 
   ctx.restore();
 }
@@ -410,42 +311,37 @@ export function drawQuadrupedTopLimbs(
   const l2 = 38 * scale;
 
   ctx.save();
-  // Draw 4 IK legs
+  // Draw 4 Volumetric 2.5D IK legs
   for (let i = 0; i < 4; i++) {
     const h = hips[i];
     const f = feet[i];
     const ik = solveTwoBoneIK(h.x, h.y, f.x, f.y, l1, l2, bendDirs[i]);
     const isSel = i === activeFootIdx;
 
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = isSel ? accent : '#39506e';
-    ctx.lineWidth = (isSel ? 7 : 5.8) * scale;
-    ctx.beginPath();
-    ctx.moveTo(h.x, h.y);
-    ctx.lineTo(ik.knee.x, ik.knee.y);
-    ctx.stroke();
-
-    ctx.strokeStyle = isSel ? '#99f6e4' : '#647d9e';
-    ctx.lineWidth = (isSel ? 5 : 4.2) * scale;
-    ctx.beginPath();
-    ctx.moveTo(ik.knee.x, ik.knee.y);
-    ctx.lineTo(ik.foot.x, ik.foot.y);
-    ctx.stroke();
-
-    // Knee servo dot
-    ctx.fillStyle = '#09111f';
-    ctx.beginPath();
-    ctx.arc(ik.knee.x, ik.knee.y, 4.2 * scale, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = isSel ? '#fbbf24' : accent;
-    ctx.lineWidth = 1.6;
-    ctx.stroke();
+    drawMechaLink(
+      ctx,
+      h.x,
+      h.y,
+      ik.knee.x,
+      ik.knee.y,
+      (isSel ? 5.2 : 4.4) * scale,
+      isSel ? 'heavy-emerald' : 'quad-upper',
+      isSel ? '#fbbf24' : accent
+    );
+    drawMechaLink(
+      ctx,
+      ik.knee.x,
+      ik.knee.y,
+      ik.foot.x,
+      ik.foot.y,
+      (isSel ? 4.2 : 3.6) * scale,
+      isSel ? 'heavy-cyan' : 'quad-lower',
+      isSel ? '#fbbf24' : accent
+    );
+    drawActuatorDrum(ctx, ik.knee.x, ik.knee.y, 4.8 * scale, isSel ? '#fbbf24' : accent, false);
 
     // Micro-spine climbing claw pad
-    ctx.fillStyle = isSel ? '#fbbf24' : '#e2e8f0';
-    ctx.beginPath();
-    ctx.arc(ik.foot.x, ik.foot.y, (isSel ? 6.2 : 4.8) * scale, 0, Math.PI * 2);
-    ctx.fill();
+    drawMechaPaw(ctx, ik.foot.x, ik.foot.y, (isSel ? 6.0 : 4.6) * scale, false, isSel ? '#fbbf24' : accent);
     if (isSel) {
       ctx.strokeStyle = '#fbbf24';
       ctx.lineWidth = 2;
@@ -455,33 +351,11 @@ export function drawQuadrupedTopLimbs(
     }
   }
 
-  // Chassis body
+  // Sculpted 2x pre-baked top-down quadruped armored chassis!
   ctx.translate(bodyX, bodyY);
   ctx.rotate(bodyAngle);
   ctx.scale(scale, scale);
-
-  ctx.fillStyle = '#152236';
-  ctx.strokeStyle = accent;
-  ctx.lineWidth = 1.8;
-  ctx.beginPath();
-  ctx.roundRect(-20, -28, 40, 56, 12);
-  ctx.fill();
-  ctx.stroke();
-
-  // Carbon center spine & amber LiDAR dome at head (-Y)
-  ctx.fillStyle = '#0c1524';
-  ctx.beginPath();
-  ctx.roundRect(-10, -18, 20, 34, 6);
-  ctx.fill();
-
-  ctx.fillStyle = '#fbbf24';
-  ctx.beginPath();
-  ctx.arc(0, -21, 6.5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#09111e';
-  ctx.beginPath();
-  ctx.arc(0, -21, 3.2, 0, Math.PI * 2);
-  ctx.fill();
+  drawQuadrupedTopChassisSprite(ctx, accent, '#18283e', '#fbbf24');
 
   ctx.restore();
 }
